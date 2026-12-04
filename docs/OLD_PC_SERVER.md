@@ -78,6 +78,10 @@ SOFFICE_TIMEOUT_SECONDS=240
 * `SOFFICE_TIMEOUT_SECONDS=240` gives the slow CPU more time per conversion.
 * Keep MySQL listening on `127.0.0.1` only. In `/etc/mysql/mysql.conf.d/mysqld.cnf` consider `innodb_buffer_pool_size = 256M` so MySQL stays small.
 * Install the fonts your templates use (DEPLOYMENT.md, section 2), then check each template with **preview** in the app.
+  For Word's default fonts install the free look-alikes: `sudo apt install -y fonts-crosextra-carlito fonts-crosextra-caladea`
+  (Calibri and Cambria; `fonts-liberation` already covers Arial, Times New Roman and Courier New). Without them LibreOffice substitutes the much
+  wider DejaVu fonts, and letters change shape and page breaks. Tahoma and Verdana have no free equivalent: change the template font, or map
+  Tahoma to Liberation Sans with a fontconfig alias.
 
 Check that the API answers on the PC: `curl -s http://127.0.0.1:8000/api/health`.
 

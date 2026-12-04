@@ -22,3 +22,5 @@ website-upload.zip
 frontend/vite.smoke.config.ts
 # Company-specific letter templates from the old system (may be real client documents); remove this line to include them
 legacy_templates/
+godaddy-upload/
+godaddy-upload.zip
