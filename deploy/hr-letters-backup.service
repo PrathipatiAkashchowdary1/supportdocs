@@ -1,0 +1,21 @@
+# One-shot unit that makes a backup.  Install as /etc/systemd/system/hr-letters-backup.service
+# It is started by hr-letters-backup.timer (daily). Run it by hand any time with:  systemctl start hr-letters-backup
+# Read the result with:  journalctl -u hr-letters-backup -n 50      (and see the System health page, which reads LATEST.json)
+[Unit]
+Description=HR Letter backup (database + template files)
+After=mysql.service
+
+[Service]
+Type=oneshot
+User=hrletters
+Group=hrletters
+WorkingDirectory=/opt/hr-letters/backend
+EnvironmentFile=/etc/hr-letters/env
+# BACKUP_DIR comes from the environment file. --keep 14 keeps the newest 14 backups on this server.
+# Copy them off the server too (see docs/BACKUP_AND_RESTORE.md): a backup on the same disk does not survive losing the disk.
+ExecStart=/opt/hr-letters/backend/.venv/bin/python -m app.ops.backup create --keep 14
+# Optional: copy the newest backup offsite right after it is made, for example with rclone:
+# ExecStartPost=/usr/bin/rclone copy /var/backups/hr-letters remote:hr-letters-backups --include "hrl-*/**" --include LATEST.json
+PrivateTmp=true
+NoNewPrivileges=true
+ReadWritePaths=/var/backups/hr-letters

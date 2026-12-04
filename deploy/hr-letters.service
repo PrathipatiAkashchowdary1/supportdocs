@@ -1,0 +1,35 @@
+# systemd unit for the HR Letter API.  Install as /etc/systemd/system/hr-letters.service
+# Template: adjust the paths/user to your server, then:  systemctl daemon-reload && systemctl enable --now hr-letters
+#
+# Layout assumed (see docs/DEPLOYMENT.md):
+#   /opt/hr-letters/backend            the application (with a .venv)
+#   /etc/hr-letters/env                environment file (secrets), mode 600
+#   /var/lib/hr-letters/storage        STORAGE_PATH (uploaded templates)
+[Unit]
+Description=HR Letter API
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=hrletters
+Group=hrletters
+WorkingDirectory=/opt/hr-letters/backend
+EnvironmentFile=/etc/hr-letters/env
+
+# Bind to localhost only; nginx is the public entrance.
+# --proxy-headers + --forwarded-allow-ips make the client address come from nginx's X-Forwarded-For.
+# This matters: the login rate limiter and the audit log both use it. Without it every user looks like 127.0.0.1.
+# --workers: 2 is a good start. Each PDF conversion runs LibreOffice, which is CPU-heavy; more workers rarely help.
+ExecStart=/opt/hr-letters/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+
+# Hardening. LibreOffice needs a writable temp directory (PrivateTmp provides a private one) and the app writes only to the storage folder.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/hr-letters
+
+[Install]
+WantedBy=multi-user.target

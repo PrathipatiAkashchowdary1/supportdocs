@@ -1,0 +1,24 @@
+.env
+*.db
+__pycache__/
+node_modules/
+frontend/dist/
+storage/generated_letters/*
+!storage/generated_letters/.gitkeep
+storage/templates/*
+!storage/templates/.gitkeep
+
+# Added for the first GitHub push
+.venv/
+.wrangler/
+.claude/
+website-upload/
+website-upload.zip
+*.tar.gz
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+frontend/vite.smoke.config.ts
+# Company-specific letter templates from the old system (may be real client documents); remove this line to include them
+legacy_templates/

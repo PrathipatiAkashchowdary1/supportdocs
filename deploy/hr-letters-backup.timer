@@ -1,0 +1,15 @@
+# Daily backup schedule.  Install as /etc/systemd/system/hr-letters-backup.timer, then:
+#   systemctl daemon-reload && systemctl enable --now hr-letters-backup.timer
+#   systemctl list-timers hr-letters-backup     # shows the next run
+# The System health page warns when the newest backup is older than 26 hours, so keep this daily (or more often).
+[Unit]
+Description=Daily HR Letter backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10min
+# If the server was off at 02:30, run the missed backup at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
