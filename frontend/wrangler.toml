@@ -1,0 +1,4 @@
+# Cloudflare Pages settings. Read by `npm run deploy` and by Pages Git builds.
+name = "supportdocs"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-01-01"

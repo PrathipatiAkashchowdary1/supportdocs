@@ -276,7 +276,7 @@ If `SEED_*_PASSWORD` is unset, a random password is generated and printed once. 
 ## 8. Production notes
 Full guides: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (server setup, MySQL, LibreOffice and fonts, nginx/HTTPS, upgrades, security checklist,
 troubleshooting) and **[docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md)**. Running on an old office PC behind a Cloudflare Tunnel (frontend on shared hosting)?
-See **[docs/OLD_PC_SERVER.md](docs/OLD_PC_SERVER.md)**. Ready-to-adapt templates are in `deploy/` (systemd service,
+See **[docs/OLD_PC_SERVER.md](docs/OLD_PC_SERVER.md)** (and **[docs/FRONTEND_CLOUDFLARE.md](docs/FRONTEND_CLOUDFLARE.md)** for the website). Ready-to-adapt templates are in `deploy/` (systemd service,
 daily backup timer, nginx site, production environment file); they have not been run on a real server here, so rehearse on staging.
 Essentials: MySQL 8.0.16+, `alembic upgrade head` on every deploy, a strong `JWT_SECRET_KEY`, HTTPS behind a reverse proxy that forwards the real
 client address (start uvicorn with `--proxy-headers --forwarded-allow-ips=...`), LibreOffice and your template fonts installed, first admin via
