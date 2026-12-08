@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../hooks/contexts'
 import { useBase } from '../hooks/useBase'
@@ -68,6 +68,20 @@ export function GenerationPanel({ req, onGenerated }: { req: LetterRequest; onGe
   const canGenerate = Boolean(p && companyId && templateId && letterDate && (override || blocking.length === 0) && requestMissing.length === 0 && (!p.is_payslip || (periods && periods.length > 0)))
 
   useEffect(() => { setServerMissing(null) }, [companyId, templateId, letterDate, params, startMonth, endMonth])
+
+  // The employee's term has no company yet: as soon as a company and template are chosen, save them so the
+  // employee record gets the company straight away (the server fills the term), instead of only when generating.
+  const savedPair = useRef('')
+  useEffect(() => {
+    if (!p || p.company || !companyId || !templateId) return
+    const pair = `${companyId}:${templateId}`
+    if (savedPair.current === pair) return
+    savedPair.current = pair
+    api.put(`/api/letter-requests/${req.id}/assign`, { company_id: Number(companyId), template_id: Number(templateId) })
+      .then(() => { toast.push('success', 'Company saved on the employee record'); plan.reload() })
+      .catch((e: unknown) => { savedPair.current = ''; toast.push('error', e instanceof ApiError ? e.message : 'Could not save the company') })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, companyId, templateId])
 
   const body = () => ({ company_id: Number(companyId), template_id: Number(templateId), letter_date: letterDate, params: compactParams(params), admin_notes: notes || null })
 

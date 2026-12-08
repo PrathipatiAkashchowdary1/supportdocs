@@ -250,6 +250,11 @@ def _apply_assignment(db: Session, req: LetterRequest, body: AssignIn | None) ->
             raise AppError(422, "INVALID_ASSIGNMENT", "Unknown company or template.")
         documents.check_assignment(req, company, template)
         req.assigned_company_id, req.assigned_template_id = company.id, template.id
+        # An employee term with no company yet takes the one the admin chose, so the employee record shows it too.
+        # A term that already has a company is never changed here; a different choice stays on this request only.
+        term = db.get(EmployeeTerm, req.employee_term_id)
+        if term is not None and term.company_id is None:
+            term.company_id = company.id
         if body.letter_date:
             req.letter_date = body.letter_date
         if body.params is not None:

@@ -23,6 +23,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Plain-language fallback when the server sends no message of its own. */
+function friendlyStatus(status: number): string {
+  if (status === 403) return 'You do not have permission to do that.'
+  if (status === 404) return 'We could not find that. It may have been removed. Go back and try again.'
+  if (status === 409) return 'This item changed while you were working. Refresh the page and try again.'
+  if (status === 413) return 'That file is too large. Choose a smaller one.'
+  if (status === 422) return 'Some details are missing or not valid. Check the highlighted fields.'
+  if (status === 429) return 'Too many attempts. Wait a minute and try again.'
+  if (status >= 500) return 'Something went wrong on our side. Please try again in a moment.'
+  return `The request did not go through (error ${status}). Please try again.`
+}
+
 // Session storage: cleared when the tab closes. Backend authorization never depends on anything stored here.
 export const tokenStore = {
   get: () => sessionStorage.getItem(TOKEN_KEY),
@@ -51,7 +63,7 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
     throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the server. Please check your connection.')
   }
   if (!res.ok) {
-    let code = 'HTTP_ERROR', message = `Request failed (${res.status})`, details: unknown
+    let code = 'HTTP_ERROR', message = friendlyStatus(res.status), details: unknown
     try {
       const j = await res.json()
       code = j.error?.code ?? code

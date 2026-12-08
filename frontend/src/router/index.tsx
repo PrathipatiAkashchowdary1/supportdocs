@@ -10,6 +10,11 @@ const CompaniesPage = lazy(() => import('../pages/admin/CompaniesPage'))
 const ConsultancyProfilePage = lazy(() => import('../pages/consultancy/ConsultancyProfilePage'))
 const ConsultanciesPage = lazy(() => import('../pages/admin/ConsultanciesPage'))
 const ContactPage = lazy(() => import('../pages/public/ContactPage'))
+const ConsultancyServicesPage = lazy(() => import('../pages/public/ConsultancyServicesPage'))
+const InquiriesPage = lazy(() => import('../pages/admin/InquiriesPage'))
+const PricingPage = lazy(() => import('../pages/public/PricingPage'))
+const RegisterPage = lazy(() => import('../pages/public/RegisterPage'))
+const SiteContentPage = lazy(() => import('../pages/admin/SiteContentPage'))
 const HelpPage = lazy(() => import('../pages/shared/HelpPage'))
 const HomePage = lazy(() => import('../pages/public/HomePage'))
 const LetterTypesPage = lazy(() => import('../pages/public/LetterTypesPage'))
@@ -42,7 +47,9 @@ export default function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/letter-types" element={<LetterTypesPage />} />
-        <Route path="/register" element={<ContactPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/services" element={<ConsultancyServicesPage />} />
       </Route>
 
       <Route path="/admin" element={<RequireRole role="ADMIN" />}>
@@ -63,6 +70,8 @@ export default function AppRoutes() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="help" element={<HelpPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="inquiries" element={<InquiriesPage />} />
+          <Route path="website" element={<SiteContentPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="health" element={<SystemHealthPage />} />
         </Route>

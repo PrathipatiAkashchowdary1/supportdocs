@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { CommandPalette } from '../components/CommandPalette'
 import { NotificationBell } from '../components/NotificationBell'
 import { OnboardingProvider } from '../components/OnboardingProvider'
 import { OnboardingTour } from '../components/OnboardingTour'
 import { ErrorBoundary } from '../components/ui'
 import { useAuth, useOnboarding } from '../hooks/contexts'
+import { api } from '../services/api'
 import type { Role } from '../types'
+import { INQUIRIES_CHANGED } from '../utils/events'
 
 const ICONS: Record<string, string> = {
   overview: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -26,6 +29,8 @@ const ICONS: Record<string, string> = {
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  inbox: 'M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
 }
 
 function Icon({ name, className = 'h-5 w-5' }: { name: keyof typeof ICONS; className?: string }) {
@@ -36,36 +41,43 @@ function Icon({ name, className = 'h-5 w-5' }: { name: keyof typeof ICONS; class
   )
 }
 
-interface NavItem { to: string; label: string; icon: keyof typeof ICONS; end?: boolean }
+/** `badge` names which waiting-count to show; `also` lists other paths that keep this item highlighted. */
+interface NavItem { to: string; label: string; icon: keyof typeof ICONS; end?: boolean; badge?: 'requests' | 'website'; also?: string[] }
 interface NavGroup { title?: string; items: NavItem[] }
 
 const NAV: Record<Role, NavGroup[]> = {
   ADMIN: [
     { items: [{ to: '/admin', label: 'Overview', icon: 'overview', end: true }] },
     {
-      title: 'Directory',
+      title: 'Work',
       items: [
+        { to: '/admin/requests', label: 'Document requests', icon: 'file', badge: 'requests' },
+        { to: '/admin/letters', label: 'Generated documents', icon: 'filecheck' },
+      ],
+    },
+    {
+      title: 'People',
+      items: [
+        { to: '/admin/employees', label: 'Employees', icon: 'users' },
         { to: '/admin/companies', label: 'Companies', icon: 'building' },
         { to: '/admin/consultancies', label: 'Consultancies', icon: 'briefcase' },
-        { to: '/admin/employees', label: 'Employees', icon: 'users' },
       ],
     },
     {
-      title: 'Documents',
+      title: 'Setup',
       items: [
-        { to: '/admin/requests', label: 'Document requests', icon: 'file' },
         { to: '/admin/templates', label: 'Templates', icon: 'template' },
-        { to: '/admin/letters', label: 'Generated documents', icon: 'filecheck' },
-        { to: '/admin/reports', label: 'Reports & exports', icon: 'chart' },
-      ],
-    },
-    {
-      title: 'Administration',
-      items: [
-        { to: '/admin/health', label: 'System health', icon: 'pulse' },
-        { to: '/admin/audit-logs', label: 'Activity logs', icon: 'clock' },
+        { to: '/admin/website', label: 'Website', icon: 'globe', badge: 'website', also: ['/admin/inquiries'] },
         { to: '/admin/users', label: 'Users & access', icon: 'shield' },
         { to: '/admin/settings', label: 'Settings', icon: 'settings' },
+      ],
+    },
+    {
+      title: 'More',
+      items: [
+        { to: '/admin/reports', label: 'Reports & exports', icon: 'chart' },
+        { to: '/admin/audit-logs', label: 'Activity logs', icon: 'clock' },
+        { to: '/admin/health', label: 'System health', icon: 'pulse' },
       ],
     },
   ],
@@ -106,12 +118,15 @@ const NAV: Record<Role, NavGroup[]> = {
   ],
 }
 
+/** Requests an admin still has to act on (review, approve or generate). */
+const WAITING_STATUSES = ['SUBMITTED', 'PENDING_ADMIN', 'ASSIGNED', 'VALIDATING', 'UNDER_REVIEW', 'APPROVED', 'REGENERATION_REQUESTED']
+
 const PORTAL: Record<Role, string> = { ADMIN: 'Admin', USER: 'Employee', CONSULTANCY: 'Consultancy' }
 
 const CRUMBS: Record<string, string> = {
   users: 'Users & access', consultancies: 'Consultancies', employees: 'Employees', companies: 'Companies', templates: 'Templates',
   requests: 'Document requests', letters: 'Generated documents', 'audit-logs': 'Activity logs', profile: 'My profile',
-  notifications: 'Notifications', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
+  notifications: 'Notifications', inquiries: 'Registration messages', website: 'Website', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
 }
 
 function Breadcrumbs({ base, role }: { base: string; role: Role }) {
@@ -188,7 +203,35 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
 
+  const [newInquiries, setNewInquiries] = useState(0)
+  const [waitingRequests, setWaitingRequests] = useState(0)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const isAdmin = user?.role === 'ADMIN'
+
   useEffect(() => { setMobileOpen(false) }, [pathname])
+  // Admins see how many registration messages and requests are waiting. Refreshed on every page change and when the inbox changes.
+  useEffect(() => {
+    if (!isAdmin) return
+    let cancelled = false
+    const load = () => {
+      api.get<{ new: number }>('/api/inquiries/count').then((r) => { if (!cancelled) setNewInquiries(r.new) }).catch(() => undefined)
+      api.get<{ status_counts?: Record<string, number> }>('/api/dashboard').then((d) => {
+        if (!cancelled) setWaitingRequests(WAITING_STATUSES.reduce((n, s) => n + (d.status_counts?.[s] ?? 0), 0))
+      }).catch(() => undefined)
+    }
+    load()
+    window.addEventListener(INQUIRIES_CHANGED, load)
+    const timer = window.setInterval(load, 60_000)
+    return () => { cancelled = true; window.removeEventListener(INQUIRIES_CHANGED, load); window.clearInterval(timer) }
+  }, [isAdmin, pathname])
+  // Ctrl+K (or Cmd+K) opens quick search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen((o) => !o) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   useEffect(() => {
     if (!mobileOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false) }
@@ -205,6 +248,10 @@ export default function AppLayout() {
   return (
     <OnboardingProvider>
     <OnboardingTour />
+    {searchOpen && (
+      <CommandPalette base={base} canSearchData={user.role !== 'USER'} onClose={() => setSearchOpen(false)}
+        pages={[...NAV[user.role].flatMap((g) => g.items), { to: `${base}/help`, label: 'Help & guide' }, { to: '/admin/inquiries', label: 'Registration messages' }].filter((p) => user.role === 'ADMIN' || p.to !== '/admin/inquiries')} />
+    )}
     <div className="min-h-screen bg-slate-50">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg">Skip to content</a>
 
@@ -225,9 +272,19 @@ export default function AppLayout() {
                 {group.items.map((item) => (
                   <li key={item.to}>
                     <NavLink to={item.to} end={item.end} title={narrow ? item.label : undefined}
-                      className={({ isActive }) => `group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${narrow ? 'md:justify-center md:px-0' : ''} ${isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+                      className={({ isActive }) => {
+                        const on = isActive || (item.also ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`))
+                        return `group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${narrow ? 'md:justify-center md:px-0' : ''} ${on ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`
+                      }}>
                       <Icon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
                       <span className={narrow ? 'md:sr-only' : ''}>{item.label}</span>
+                      {(() => {
+                        const n = item.badge === 'requests' ? waitingRequests : item.badge === 'website' ? newInquiries : 0
+                        return n > 0 ? (
+                          <span className={`ml-auto rounded-full ${item.badge === 'website' ? 'bg-rose-600' : 'bg-amber-500'} px-2 py-0.5 text-xs font-semibold text-white ${narrow ? 'md:hidden' : ''}`}
+                            aria-label={`${n} waiting`}>{n}</span>
+                        ) : null
+                      })()}
                     </NavLink>
                   </li>
                 ))}
@@ -253,6 +310,12 @@ export default function AppLayout() {
             <Icon name="menu" className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1"><Breadcrumbs base={base} role={user.role} /></div>
+          <button type="button" onClick={() => setSearchOpen(true)} aria-label="Quick search"
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-100 sm:px-3">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="h-4 w-4" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4-4" /></svg>
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 text-[11px] font-medium text-slate-500 md:inline">Ctrl K</kbd>
+          </button>
           <NotificationBell />
           <ProfileMenu />
         </header>

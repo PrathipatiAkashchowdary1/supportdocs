@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Card, ConfirmDialog, DataTable, Modal, PageHeader, Pager, SelectField, StatusBadge, Tabs, TextField } from '../../components/ui'
 import { useAuth, useToast } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
@@ -24,12 +24,23 @@ const QUEUES = [
   { id: 'rejected', label: 'Rejected', statuses: ['REJECTED'] },
 ]
 
+/** The one thing an admin does next on a request. Opens the request page, where that step lives. */
+function nextAction(status: string): { label: string; primary: boolean } {
+  if (['SUBMITTED', 'PENDING_ADMIN', 'ASSIGNED', 'VALIDATING'].includes(status)) return { label: 'Review', primary: true }
+  if (status === 'UNDER_REVIEW') return { label: 'Approve or reject', primary: true }
+  if (status === 'APPROVED' || status === 'REGENERATION_REQUESTED') return { label: 'Generate', primary: true }
+  return { label: 'View', primary: false }
+}
+
 export default function RequestsPage() {
   const { user } = useAuth()
   const base = useBase()
   const toast = useToast()
   const isAdmin = user?.role === 'ADMIN'
-  const [queue, setQueue] = useState('all')
+  const [params, setParams] = useSearchParams()
+  const [queue, setQueueState] = useState(() => QUEUES.some((x) => x.id === params.get('queue')) ? (params.get('queue') as string) : 'all')
+  const [showMore, setShowMore] = useState(false)
+  const setQueue = (id: string) => { setQueueState(id); setParams(id === 'all' ? {} : { queue: id }, { replace: true }) }
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [letterType, setLetterType] = useState('')
@@ -87,18 +98,23 @@ export default function RequestsPage() {
         actions={<><HelpLink article="request-statuses" label="What do the statuses mean?" />{!isAdmin && <Link to={`${base}/requests/new`}><Button>+ New request</Button></Link>}</>} />
       {isAdmin && <Tabs tabs={tabs} active={queue} onChange={setQueue} />}
       <Card>
-        <div className={`mb-4 grid gap-3 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-4'}`}>
-          <TextField label="Search" placeholder="Request number or employee" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="sm:col-span-2"><TextField label="Search" placeholder="Request number or employee name" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           {!isAdmin && <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)} placeholder="All" options={STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))} />}
           <SelectField label="Document type" value={letterType} onChange={(e) => setLetterType(e.target.value)} placeholder="All" options={(types.data ?? []).map((t) => ({ value: t, label: t }))} />
-          {isAdmin && <SelectField label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)} placeholder="All" options={(companies.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))} />}
-          <TextField label="Submitted from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <TextField label="Submitted to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          {showMore && <>
+            {isAdmin && <SelectField label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)} placeholder="All" options={(companies.data?.items ?? []).map((c) => ({ value: c.id, label: c.name }))} />}
+            <TextField label="Submitted from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <TextField label="Submitted to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </>}
         </div>
-        {filtered && <div className="-mt-1 mb-4"><Button variant="ghost" onClick={clear}>Clear filters</Button></div>}
+        <div className="-mt-1 mb-4 flex flex-wrap gap-2">
+          <Button variant="ghost" aria-expanded={showMore} onClick={() => setShowMore((m) => !m)}>{showMore ? 'Fewer filters' : 'More filters (company, dates)'}</Button>
+          {filtered && <Button variant="ghost" onClick={clear}>Clear filters</Button>}
+        </div>
 
         {canBatch && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brand-50/60 px-4 py-3">
+          <div className="sticky bottom-3 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 shadow-lg">
             <p className="text-sm text-slate-700">
               {selected.size > 0 ? <><strong>{selected.size}</strong> selected</> : 'Select approved requests to generate their PDFs together.'}
               <span className="ml-2 text-xs text-slate-500">Each uses its company’s newest active template. Payslips and hike letters need their own page.</span>
@@ -113,17 +129,21 @@ export default function RequestsPage() {
 
         <DataTable<LetterRequest> rows={data?.items} loading={loading} error={error} onRetry={reload}
           empty={filtered ? 'No requests match these filters.' : queue === 'ready' ? 'Nothing is waiting to be generated.' : 'No requests here.'}
+          emptyHint={filtered ? 'Try a shorter search or press “Clear filters”.' : queue === 'pending' ? 'New requests from consultancies and employees appear here.' : queue === 'ready' ? 'Approve a request first, then it shows up here.' : undefined}
           columns={[
             ...(canBatch ? [{ header: '', className: 'w-10', render: (r: LetterRequest) => (
               <input type="checkbox" aria-label={`Select ${r.request_number}`} className="h-4 w-4 rounded border-slate-300 text-brand-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
             ) }] : []),
-            { header: 'Request', render: (r) => <Link className="font-medium text-brand-600 hover:underline" to={`${base}/requests/${r.id}`}>{r.request_number}</Link> },
+            { header: 'Request', className: 'whitespace-nowrap', render: (r) => <Link className="font-medium text-brand-600 hover:underline" to={`${base}/requests/${r.id}`}>{r.request_number}</Link> },
             { header: 'Employee', render: (r) => r.employee_name },
-            { header: 'Document', render: (r) => r.letter_type },
-            { header: 'Term', render: (r) => `Term ${r.term_number}` },
+            { header: 'Document', render: (r) => `${r.letter_type} · T${r.term_number}` },
             { header: 'Company', render: (r) => r.assigned_company_name ?? '—' },
             { header: 'Requested', render: (r) => fmtDate(r.requested_at) },
             { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+            ...(isAdmin ? [{ header: 'Next step', className: 'text-right', render: (r: LetterRequest) => {
+              const a = nextAction(r.status)
+              return <Link to={`${base}/requests/${r.id}`}><Button variant={a.primary ? 'primary' : 'secondary'}>{a.label}</Button></Link>
+            } }] : []),
           ]} />
         {data && <Pager page={page} totalPages={data.total_pages} total={data.total} onChange={setPage} />}
       </Card>

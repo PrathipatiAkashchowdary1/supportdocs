@@ -53,19 +53,60 @@ function Stats({ items }: { items: [string, number, Tone?][] }) {
   return <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{items.map(([l, v, t]) => <StatCard key={l} label={l} value={v} tone={t} />)}</div>
 }
 
+/** One big "do this next" card. Highlights when there is something waiting. */
+function NextCard({ to, count, title, hint, tone }: { to: string; count: number | undefined; title: string; hint: string; tone: 'amber' | 'sky' | 'rose' }) {
+  const ring = { amber: 'border-amber-300 bg-amber-50/60', sky: 'border-sky-300 bg-sky-50/60', rose: 'border-rose-300 bg-rose-50/60' }
+  const num = { amber: 'text-amber-700', sky: 'text-sky-700', rose: 'text-rose-700' }
+  const waiting = (count ?? 0) > 0
+  return (
+    <Link to={to} className={`group block rounded-2xl border p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-md ${waiting ? ring[tone] : 'border-slate-200 bg-white'}`}>
+      <p className="text-sm font-semibold text-slate-700">{title}</p>
+      <p className={`mt-2 text-4xl font-semibold tabular-nums ${waiting ? num[tone] : 'text-slate-400'}`}>{count ?? '–'}</p>
+      <p className="mt-2 text-sm text-slate-600">{waiting ? hint : 'Nothing waiting. You are all caught up.'}</p>
+      <p className="mt-3 text-sm font-medium text-brand-700 group-hover:underline">Open the list →</p>
+    </Link>
+  )
+}
+
+const NEEDS_APPROVAL = ['PENDING_ADMIN', 'ASSIGNED', 'SUBMITTED', 'VALIDATING', 'UNDER_REVIEW']
+const READY_TO_GENERATE = ['APPROVED', 'REGENERATION_REQUESTED']
+
 function AdminDashboard({ data, base }: { data: DashboardData; base: string }) {
   const queue = data.pending_queue ?? []
+  const inbox = useFetch<{ new: number }>('/api/inquiries/count')
+  const sum = (keys: string[]) => keys.reduce((n, k) => n + (data.status_counts?.[k] ?? 0), 0)
   return (
     <>
-      <PageHeader title="Overview" subtitle="What needs your attention right now"
+      <PageHeader title="Overview" subtitle="Start with the three cards below. They show what needs you today."
         actions={<QuickActions>
           <Link to={`${base}/requests`}><Button>Review requests</Button></Link>
           <Link to={`${base}/employees`}><Button variant="secondary">Add employee</Button></Link>
-          <Link to={`${base}/consultancies`}><Button variant="secondary">Create consultancy</Button></Link>
-          <Link to={`${base}/companies`}><Button variant="secondary">Add company</Button></Link>
-          <Link to={`${base}/templates`}><Button variant="secondary">Manage templates</Button></Link>
         </QuickActions>} />
+      <div className="mb-6 grid gap-4 md:grid-cols-3">
+        <NextCard tone="amber" title="1. Needs approval" count={sum(NEEDS_APPROVAL)} to={`${base}/requests?queue=pending`} hint="Check the details, then approve or reject." />
+        <NextCard tone="sky" title="2. Ready to generate" count={sum(READY_TO_GENERATE)} to={`${base}/requests?queue=ready`} hint="Approved requests waiting for their PDF." />
+        <NextCard tone="rose" title="3. New registration messages" count={inbox.data?.new} to={`${base}/inquiries`} hint="People who asked to register on your website." />
+      </div>
       <GettingStarted />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-3" title="Pending action queue" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>All requests</Link>}>
+          <RequestTable rows={queue} base={base} empty="Nothing is waiting for you." />
+        </Card>
+      </div>
+      <details className="group mt-8">
+        <summary className="mb-4 flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900">
+          <span className="transition-transform group-open:rotate-90" aria-hidden="true">▸</span> More details
+          <span className="font-normal text-slate-400">· totals, recent activity and consultancy activity</span>
+        </summary>
+        <MoreDetails data={data} base={base} />
+      </details>
+    </>
+  )
+}
+
+function MoreDetails({ data, base }: { data: DashboardData; base: string }) {
+  return (
+    <>
       <Stats items={[
         ['Employees', stat(data, 'total_employees')],
         ['Active consultancies', stat(data, 'active_consultancies')],
@@ -75,9 +116,6 @@ function AdminDashboard({ data, base }: { data: DashboardData; base: string }) {
         ['Generated documents', stat(data, 'generated_letters'), 'emerald'],
       ]} />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2" title="Pending action queue" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>All requests</Link>}>
-          <RequestTable rows={queue} base={base} empty="Nothing is waiting for you." />
-        </Card>
         <Card title="Request status overview"><StatusOverview counts={data.status_counts ?? {}} /></Card>
         <Card className="lg:col-span-2" title="Recent requests">
           <RequestTable rows={data.recent_requests} base={base} empty="No requests yet." />

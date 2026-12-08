@@ -312,3 +312,15 @@ export interface HealthTrends { days: string[]; series: { requests: number[]; do
 
 export interface OnboardingItem { id: string; title: string; description: string; done: boolean; link: string | null; cta: string | null; optional: boolean; waiting: boolean }
 export interface OnboardingState { tour_done: boolean; checklist_dismissed: boolean; checklist: OnboardingItem[]; progress: { done: number; total: number } }
+
+export type InquiryStatus = 'new' | 'in_progress' | 'resolved'
+export interface Inquiry {
+  id: number; name: string; email: string; phone: string; message: string
+  status: InquiryStatus; admin_note: string | null; created_at: string; updated_at: string
+}
+export interface SitePlan { name: string; price: string; period: string; description: string; features: string[]; highlighted: boolean }
+export interface SiteContent {
+  pricing: { heading: string; subheading: string; note: string; plans: SitePlan[] }
+  consultancy: { heading: string; body: string; points: string[] }
+  contact: { email: string; phone: string; address: string; hours: string }
+}

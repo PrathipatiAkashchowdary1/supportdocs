@@ -540,3 +540,17 @@ def test_admin_can_revoke_and_delete_letters(client, admin, cons_a, company, tem
         for entry in client.get("/api/audit-logs", headers=admin, params={"page_size": 100}).json()["items"]
     }
     assert {"LETTER_REVOKED", "LETTER_DELETED"} <= actions
+
+
+def test_choosing_a_company_fills_an_empty_employee_term(client, admin, user_a, company, template, db):
+    """The company picked while generating is saved on the employee's term when the term had none."""
+    from app.models import EmployeeTerm
+
+    _, _, req = _setup_request(client, user_a, admin, company, template)
+    term = db.get(EmployeeTerm, req["employee_term_id"])
+    term.company_id = None
+    db.commit()
+    r = client.put(f"/api/letter-requests/{req['id']}/assign", headers=admin, json={"company_id": company["id"], "template_id": template["id"]})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.get(EmployeeTerm, req["employee_term_id"]).company_id == company["id"]
