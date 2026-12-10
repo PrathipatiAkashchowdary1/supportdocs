@@ -10,7 +10,7 @@ export function WebsiteTabs({ newMessages = 0 }: { newMessages?: number }) {
         Registration messages
         {newMessages > 0 && <span className="ml-2 rounded-full bg-rose-600 px-2 py-0.5 text-xs font-semibold text-white">{newMessages}</span>}
       </NavLink>
-      <NavLink to="/admin/website" className={cls}>Pricing &amp; information</NavLink>
+      <NavLink to="/admin/website" className={cls}>Plans &amp; contact</NavLink>
     </nav>
   )
 }

@@ -83,7 +83,7 @@ export interface Employee {
 export type PaymentStatus = 'UNPAID' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXEMPT'
 
 export interface Plan { code: string; name: string; category: string; amount: string; features: string[]; letter_types: string[] }
-export interface PlanFeature { key: string; label: string; letter_types: string[] }
+export interface PlanFeature { key: string; label: string; letter_types: string[]; builtin?: boolean }
 export interface PlanCatalog { plans: Plan[]; features: PlanFeature[]; gated_letter_types: string[]; note: string; upi_configured: boolean }
 export interface PaymentItem { employee_term_id: number; term_number: number; plan_code: string; plan_label: string; amount: string }
 export interface PaymentQr { upi_id: string; payee_name: string; amount: string; note: string; items: PaymentItem[]; upi_uri: string; qr: string[] }

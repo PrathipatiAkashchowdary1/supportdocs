@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Spinner } from '../components/ui'
 import AppLayout from '../layouts/AppLayout'
 import SiteLayout from '../layouts/SiteLayout'
@@ -10,9 +10,7 @@ const CompaniesPage = lazy(() => import('../pages/admin/CompaniesPage'))
 const ConsultancyProfilePage = lazy(() => import('../pages/consultancy/ConsultancyProfilePage'))
 const ConsultanciesPage = lazy(() => import('../pages/admin/ConsultanciesPage'))
 const ContactPage = lazy(() => import('../pages/public/ContactPage'))
-const ConsultancyServicesPage = lazy(() => import('../pages/public/ConsultancyServicesPage'))
 const InquiriesPage = lazy(() => import('../pages/admin/InquiriesPage'))
-const PricingPage = lazy(() => import('../pages/public/PricingPage'))
 const RegisterPage = lazy(() => import('../pages/public/RegisterPage'))
 const SiteContentPage = lazy(() => import('../pages/admin/SiteContentPage'))
 const HelpPage = lazy(() => import('../pages/shared/HelpPage'))
@@ -50,8 +48,8 @@ export default function AppRoutes() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/letter-types" element={<LetterTypesPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/services" element={<ConsultancyServicesPage />} />
+        <Route path="/pricing" element={<Navigate to="/" replace />} />
+        <Route path="/services" element={<Navigate to="/" replace />} />
       </Route>
 
       <Route path="/admin" element={<RequireRole role="ADMIN" />}>
@@ -89,10 +87,10 @@ export default function AppRoutes() {
           <Route path="requests" element={<RequestsPage />} />
           <Route path="requests/new" element={<RequestWizard />} />
           <Route path="requests/:id" element={<RequestDetailPage />} />
-          <Route path="letters" element={<LettersPage />} />
+          <Route path="letters" element={<Navigate to="/user/requests" replace />} />
           <Route path="letters/:id" element={<LetterWorkspacePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
-          <Route path="reports" element={<ReportsPage />} />
+          <Route path="reports" element={<Navigate to="/user" replace />} />
           <Route path="help" element={<HelpPage />} />
         </Route>
       </Route>

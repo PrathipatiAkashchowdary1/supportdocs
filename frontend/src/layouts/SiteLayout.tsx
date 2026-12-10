@@ -5,8 +5,6 @@ import { useSite } from '../hooks/useSite'
 const LINKS: { to: string; label: string; end?: boolean }[] = [
   { to: '/', label: 'Home', end: true },
   { to: '/letter-types', label: 'Letter types' },
-  { to: '/pricing', label: 'Pricing' },
-  { to: '/services', label: 'Consultancy' },
   { to: '/contact', label: 'Contact' },
 ]
 

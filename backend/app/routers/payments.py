@@ -11,6 +11,7 @@ from decimal import Decimal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,6 +26,7 @@ from app.models import (
     LetterRequest,
     RequestStatus,
     Role,
+    SiteContent,
     User,
 )
 from app.routers.deps import current_user, require_admin
@@ -116,6 +118,120 @@ def upi_uri(upi_id: str, payee: str, amount: str, note: str) -> str:
 def list_plans(_: User = Depends(current_user)) -> dict:
     cfg = app_settings.current()
     return {**plans.catalog(), "upi_configured": bool(cfg.upi_id)}
+
+
+class PlanEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    code: str | None = Field(default=None, max_length=20)  # empty for a new plan: a code is assigned
+    name: str | None = Field(default=None, max_length=40)
+    category: str = Field(min_length=1, max_length=40)
+    amount: Decimal = Field(ge=0, le=plans.MAX_AMOUNT, decimal_places=2)
+    features: list[str] = Field(max_length=200)
+
+
+class FeatureEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    key: str | None = Field(default=None, max_length=40)  # empty for a new item: a key is assigned
+    label: str = Field(min_length=1, max_length=60)
+    letter_types: list[str] = Field(default_factory=list, max_length=20)
+
+
+_MAX_PLANS, _MAX_ITEMS = plans.MAX_PLANS, plans.MAX_CUSTOM_FEATURES  # the field below is also called "plans"
+
+
+class PlansIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plans: list[PlanEdit] = Field(min_length=1, max_length=_MAX_PLANS)
+    features: list[FeatureEdit] = Field(default_factory=list, max_length=_MAX_ITEMS)  # the added items only
+
+
+def _plans_in_use(db: Session) -> set[str]:
+    """Plan codes some employment term or payment refers to: those plans cannot be removed."""
+    used = set(db.scalars(select(EmployeeTerm.plan_code).where(EmployeeTerm.plan_code.is_not(None)).distinct()))
+    used |= set(db.scalars(select(EmployeePaymentItem.plan_code).distinct()))
+    return {c for c in used if c}
+
+
+def _plan_payload(db: Session) -> dict:
+    return {"values": plans.catalog(), "defaults": plans.catalog(plans.DEFAULT_CATALOG), "in_use": sorted(_plans_in_use(db)),
+            "limits": {"plans": plans.MAX_PLANS, "features": plans.MAX_CUSTOM_FEATURES}}
+
+
+def _invalid(field: str, message: str) -> AppError:
+    return AppError(422, "VALIDATION_ERROR", message, [{"field": field, "message": message}])
+
+
+@router.get("/api/admin/plans")
+def get_plan_settings(db: Session = Depends(get_db), _: User = Depends(require_admin)) -> dict:
+    """The plans and included items in effect, the original ones (for "Restore"), and which plans are in use."""
+    return _plan_payload(db)
+
+
+@router.put("/api/admin/plans")
+def put_plan_settings(body: PlansIn, request: Request, db: Session = Depends(get_db),
+                      admin: User = Depends(require_admin)) -> dict:
+    """Replace the plans and the added "Included" items. New prices apply to payments made from now on."""
+    # included items: the built-in ones always exist; added ones get a key from their label
+    features: list[dict] = []
+    keys = set(plans.BUILTIN_KEYS)
+    for i, f in enumerate(body.features):
+        # the page sends a key for a new item (plans tick it before it is saved); keep it when well-formed and free
+        key = f.key if f.key and re.fullmatch(r"x_[a-z0-9_]{1,38}", f.key) else None
+        if key is None or key in keys:
+            stem = "x_" + (re.sub(r"[^a-z0-9]+", "_", f.label.lower()).strip("_")[:30] or "item")
+            key, n = stem, 2
+            while key in keys:
+                key, n = f"{stem}_{n}", n + 1
+        if f.label.lower() in {x["label"].lower() for x in features} | {x.label.lower() for x in plans.FEATURES}:
+            raise _invalid(f"features.{i}.label", f"“{f.label}” is already in the list.")
+        types = sorted({t.strip()[:100] for t in f.letter_types if t.strip()})
+        keys.add(key)
+        features.append({"key": key, "label": f.label, "letter_types": types})
+
+    # plans: existing codes are kept; new plans get the next free PLAN_n
+    used_codes = {p.code for p in body.plans if p.code}
+    if len(used_codes) != len([p for p in body.plans if p.code]):
+        raise AppError(422, "INVALID_PLANS", "Each plan may appear only once.")
+    missing = sorted(_plans_in_use(db) - used_codes)
+    if missing:
+        names = ", ".join(plans.label(c) for c in missing)
+        raise AppError(409, "PLAN_IN_USE", f"{names} cannot be removed: employees or payments use it.")
+    taken = set(used_codes) | {p.code for p in plans.current()}
+    n = 1
+    out: list[dict] = []
+    for i, p in enumerate(body.plans):
+        unknown = [k for k in p.features if k not in keys]
+        if unknown:
+            raise _invalid(f"plans.{i}.features", f"Unknown item: {', '.join(unknown)}")
+        code = p.code
+        if not code:
+            while f"PLAN_{n}" in taken:
+                n += 1
+            code = f"PLAN_{n}"
+            taken.add(code)
+        out.append({"code": code, "name": p.name or code.replace("PLAN_", "Plan "), "category": p.category,
+                    "amount": f"{p.amount:.2f}", "features": sorted(set(p.features))})
+    names = [x["name"].lower() for x in out]
+    dup = next((x for x in names if names.count(x) > 1), None)
+    if dup:
+        raise AppError(422, "INVALID_PLANS", f"Two plans are called “{dup}”. Give each plan its own name.")
+
+    value = {"version": plans.STORE_VERSION, "plans": out, "features": features}
+    before = plans.catalog()
+    row = db.get(SiteContent, plans.STORE_KEY)
+    if row is None:
+        db.add(SiteContent(key=plans.STORE_KEY, value=value, updated_by=admin.id))
+    else:
+        row.value, row.updated_by = value, admin.id
+    db.flush()
+    plans.invalidate()
+    after = plans.catalog(plans._apply(value))
+    if after != before:
+        audit.log(db, request, admin, "PLANS_UPDATED", "site", None,
+                  new={"plans": [p["code"] for p in after["plans"]], "added_items": [f["label"] for f in features]})
+    db.commit()
+    plans.invalidate()
+    return _plan_payload(db)
 
 
 def _qr(emp: Employee, term_ids: list[int], user: User) -> dict:

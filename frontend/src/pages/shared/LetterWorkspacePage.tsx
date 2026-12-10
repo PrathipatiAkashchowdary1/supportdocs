@@ -89,7 +89,7 @@ export default function LetterWorkspacePage() {
           {canAsk && <Button variant="secondary" onClick={() => setDialog('ask')}>Request regeneration</Button>}
           {user?.role === 'CONSULTANCY'
             ? <Link to={`${base}/employees/${l.employee_id}?tab=documents`}><Button variant="ghost">Back to {l.employee_name}</Button></Link>
-            : <Link to={`${base}/letters`}><Button variant="ghost">All documents</Button></Link>}
+            : <Link to={`${base}/${isAdmin ? 'letters' : 'requests'}`}><Button variant="ghost">{isAdmin ? 'All documents' : 'My documents'}</Button></Link>}
         </>} />
 
       {l.status === 'REVOKED' && <Banner tone="rose"><strong>Withdrawn.</strong> Recipients can no longer see or download this document; it stays in admin history.</Banner>}
