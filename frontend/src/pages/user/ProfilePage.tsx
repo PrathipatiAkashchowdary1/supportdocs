@@ -96,7 +96,7 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title={e.full_name} subtitle={[e.designation, code ? `ID ${code}` : 'Employee ID pending'].filter(Boolean).join(' · ')}
-        actions={<><StatusBadge status={e.employment_status} /><Button variant="secondary" onClick={() => setEditing(true)}>Edit profile</Button>{(e.terms ?? []).some(isPaid) && <Link to={`${base}/requests/new`}><Button>Request documents</Button></Link>}</>} />
+        actions={<><StatusBadge status={e.employment_status} /><Button variant="secondary" onClick={() => setEditing(true)}>Edit profile</Button>{(e.terms ?? []).some(isPaid) && <Link to={`${base}/requests/new`}><Button>New request</Button></Link>}</>} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">

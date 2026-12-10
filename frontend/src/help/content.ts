@@ -36,7 +36,7 @@ export const ARTICLES: Article[] = [
         '**Wait for verification.** The administrator checks your UTR. Meanwhile the documents in your plan are already with them. Follow the payment under **Payment history**.',
         '**Follow your documents** under **My documents**. Each document moves from Pending to Approved and Generated.',
         '**Download them** from the same list: open a generated document, then **Preview** or **Download PDF**.',
-        '**Need more?** Add another term with its own plan with **+ Add terms with plans** on **My profile**, or ask for a document your plan includes with **Request documents**.',
+        '**Need more?** Add another term with its own plan with **+ Add terms with plans** on **My profile**, or ask for a document your plan includes with **New request**.',
       ] },
       { t: 'p', roles: ['CONSULTANCY'], text: 'Support Docs gets HR documents for the people you place. You register each employee, choose a plan for each of their employment terms and pay by UPI; the documents in each plan are then requested automatically, and you follow everything from the employee’s page.' },
       { t: 'steps', roles: ['CONSULTANCY'], items: [
@@ -140,12 +140,12 @@ export const ARTICLES: Article[] = [
     id: 'request-documents', title: 'Requesting documents', category: 'requests', roles: REQUESTERS, related: ['missing-information', 'request-statuses'],
     summary: 'How the request wizard works, step by step.',
     blocks: [
-      { t: 'note', tone: 'tip', roles: REQUESTERS, text: 'You usually do not need this: when a payment is submitted, every document in each term’s plan is requested automatically. Use **Request documents** (or **New request**) for something extra your plan includes, such as another payslip month.' },
-      { t: 'p', text: 'Open **Request documents** (or **New request**). The wizard has six steps, and everything you choose is kept as you move between them.' },
+      { t: 'note', tone: 'tip', roles: REQUESTERS, text: 'You usually do not need this: when a payment is submitted, every document in each term’s plan is requested automatically. Use **New request** for something extra your plan includes, such as another payslip month.' },
+      { t: 'p', text: 'Open **New request**. The wizard has six steps, and everything you choose is kept as you move between them.' },
       { t: 'steps', items: [
         '**Employee.** Choose who the documents are for. Individual users just confirm their own details; consultancies can pick several employees.',
-        '**Documents.** Choose one or more document cards. A card is *Available* when a template exists for the company on at least one of your terms; the terms it applies to are shown on it.',
-        '**Terms.** Choose which employment term each document is for. Only terms whose plan is paid and includes that document can be chosen.',
+        '**Terms.** Choose the employment terms you need documents for. Only terms whose plan is active can be chosen. Need another term? **+ Add term** adds one with its own plan and takes you to payment.',
+        '**Documents.** Choose one or more document cards. A card is *Available* when the selected terms’ plan includes it and a template exists for their company; the terms it applies to are shown on it.',
         '**Review.** You see what is still missing for each document, grouped by who can fix it (see *Missing information*). You can remove any combination here.',
         '**Confirm.** A summary of exactly what will be submitted. Nothing is sent until you press **Submit**.',
         '**Submitted.** You get a reference and the list of requests created, each with its own status.',

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ParamsEditor } from '../../components/ParamsEditor'
-import { isPaid, planAllows, registerLink } from '../../utils/plans'
+import { isPaid, PAYMENT_TEXT, planAllows, planName, registerLink } from '../../utils/plans'
 import { Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pager, Skeleton, StatusBadge, TextField } from '../../components/ui'
 import { useAuth, useToast } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
@@ -10,11 +10,12 @@ import { usePaged } from '../../hooks/usePaged'
 import { ApiError, api } from '../../services/api'
 import type { BulkResult, CheckResult, DocumentType, Employee, PlanCatalog, Term } from '../../types'
 import { documentBlurb, fieldLabel } from '../../utils/fields'
+import { jobInfo } from '../../utils/employee'
 import { fmtDate } from '../../utils/format'
 import { compactParams } from '../../utils/params'
 import { HelpLink } from '../../components/HelpLink'
 
-const STEPS = ['Employee', 'Documents', 'Terms', 'Review', 'Confirm'] as const
+const STEPS = ['Employee', 'Terms', 'Documents', 'Review', 'Confirm'] as const
 const MAX_ITEMS = 100
 
 interface Combo { key: string; employee: Employee; term: Term; type: string }
@@ -67,7 +68,7 @@ function EmployeeStep({ role, picked, details, onToggle, onRemove }: {
         <h2 className="text-base font-semibold text-slate-900">Your details</h2>
         <p className="mt-1 text-sm text-slate-500">Documents will be requested for your own employee record.</p>
         <dl className="mt-4 grid gap-x-8 gap-y-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          {([['Name', me.full_name], ['Employee ID', me.employee_code], ['Designation', me.designation], ['Terms', String((me.terms ?? []).length)]] as [string, string | null][]).map(([l, v]) => (
+          {([['Name', me.full_name], ['Employee ID', jobInfo(me).code], ['Designation', jobInfo(me).designation], ['Terms', String((me.terms ?? []).length)]] as [string, string | null][]).map(([l, v]) => (
             <div key={l}><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5 text-sm font-medium text-slate-900">{v ?? '—'}</dd></div>
           ))}
         </dl>
@@ -115,7 +116,7 @@ function EmployeeStep({ role, picked, details, onToggle, onRemove }: {
   )
 }
 
-/* ------------------------------------------------------------------ step 2 */
+/* ------------------------------------------------------------------ step 3 */
 function DocumentCard({ type, selected, applicable, totalTerms, termLabels, onToggle }: {
   type: DocumentType; selected: boolean; applicable: number; totalTerms: number; termLabels: string[]; onToggle: () => void
 }) {
@@ -136,7 +137,7 @@ function DocumentCard({ type, selected, applicable, totalTerms, termLabels, onTo
         {available && termLabels.length > 0 && termLabels.map((l) => <span key={l} className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{l}</span>)}
         {available && termLabels.length === 0 && <span className="text-slate-500">{applicable} of {totalTerms} terms</span>}
       </span>
-      {!available && <span className="mt-2 text-xs text-slate-500">No template exists for the company on the selected employee’s terms.</span>}
+      {!available && <span className="mt-2 text-xs text-slate-500">Not available for the selected terms: not in their plan, or no template exists for their company.</span>}
     </button>
   )
 }
@@ -154,7 +155,7 @@ function DocumentsStep({ docs, setDocs, types, applicableCount, termLabels, tota
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Which documents do you need?</h2>
-          <p className="mt-1 text-sm text-slate-500">Choose one or more. Each document is tracked separately.</p>
+          <p className="mt-1 text-sm text-slate-500">Choose one or more for the terms you selected. Each document is tracked separately.</p>
         </div>
         <div className="w-full max-w-xs"><TextField label="Filter" placeholder="e.g. offer" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
@@ -172,11 +173,11 @@ function DocumentsStep({ docs, setDocs, types, applicableCount, termLabels, tota
   )
 }
 
-/* ------------------------------------------------------------------ step 3 */
-function TermsStep({ picked, details, termSel, setTermSel, docs, applicable }: {
-  picked: number[]; details: Record<number, Employee>; termSel: Record<number, number[]>; setTermSel: Dispatch<SetStateAction<Record<number, number[]>>>
-  docs: Set<string>; applicable: (type: string, term: Term) => boolean
+/* ------------------------------------------------------------------ step 2 */
+function TermsStep({ role, picked, details, termSel, setTermSel }: {
+  role: string; picked: number[]; details: Record<number, Employee>; termSel: Record<number, number[]>; setTermSel: Dispatch<SetStateAction<Record<number, number[]>>>
 }) {
+  const base = useBase()
   const toggle = (eid: number, tid: number) => {
     setTermSel((prev) => {
       const cur = prev[eid] ?? []
@@ -186,29 +187,32 @@ function TermsStep({ picked, details, termSel, setTermSel, docs, applicable }: {
   return (
     <>
       <h2 className="text-base font-semibold text-slate-900">Which employment terms?</h2>
-      <p className="mt-1 text-sm text-slate-500">Each term keeps its own designation, dates and company. Select every term you need documents for.</p>
+      <p className="mt-1 text-sm text-slate-500">Each term keeps its own designation, dates, company and plan. Select every term you need documents for{role === 'ADMIN' ? '' : ', or add a new term with its plan'}.</p>
       <div className="mt-4 space-y-5">
         {picked.map((eid) => {
           const emp = details[eid]
           if (!emp) return <Skeleton key={eid} className="h-24 rounded-xl" />
           return (
             <section key={eid} aria-label={emp.full_name}>
-              {picked.length > 1 && <h3 className="mb-2 text-sm font-semibold text-slate-800">{emp.full_name}</h3>}
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                {picked.length > 1 ? <h3 className="text-sm font-semibold text-slate-800">{emp.full_name}</h3> : <span />}
+                {role !== 'ADMIN' && <Link to={registerLink(base, role, emp.id, true)}><Button variant="secondary">+ Add term</Button></Link>}
+              </div>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {(emp.terms ?? []).map((t) => {
                   const on = (termSel[eid] ?? []).includes(t.id)
-                  const n = [...docs].filter((d) => applicable(d, t)).length
+                  const usable = role === 'ADMIN' || isPaid(t)
                   return (
                     <li key={t.id}>
-                      <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(eid, t.id)}
-                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors ${on ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-600' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+                      <button type="button" role="checkbox" aria-checked={on} disabled={!usable} onClick={() => toggle(eid, t.id)}
+                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-600' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                         <Check on={on} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold text-slate-900">Term {t.term_number}{t.company_name ? ` — ${t.company_name}` : ''}</span>
                           <span className="mt-0.5 block text-sm text-slate-600">{t.designation ?? 'Designation not set'}{t.department ? ` · ${t.department}` : ''}</span>
                           <span className="mt-0.5 block text-xs text-slate-500">{fmtDate(t.joining_date)} → {t.leaving_date ? fmtDate(t.leaving_date) : 'Present'}</span>
-                          <span className={`mt-2 inline-block text-xs ${n === docs.size ? 'text-emerald-700' : 'text-amber-700'}`}>
-                            {n === docs.size ? `All ${n} selected document${n === 1 ? '' : 's'} apply` : `${n} of ${docs.size} selected documents apply`}
+                          <span className={`mt-2 inline-block text-xs ${isPaid(t) ? 'text-emerald-700' : 'text-amber-700'}`}>
+                            {t.plan_code ? `${planName(t.plan_code)} · ` : ''}{PAYMENT_TEXT[t.payment_status] ?? t.payment_status}
                           </span>
                           {!t.company_id && <span className="mt-1 block text-xs text-slate-500">Company not assigned yet — an administrator will assign it.</span>}
                         </span>
@@ -418,7 +422,8 @@ export default function RequestWizard() {
     if (role !== 'ADMIN' && !planAllows(term, type, gated)) return false  // not in this term's plan (server enforces too)
     return term.company_id == null || t.company_ids.includes(term.company_id)
   }, [typeMap, role, gated])
-  const allTerms = picked.flatMap((id) => (details[id]?.terms ?? []).map((t) => ({ emp: details[id], term: t })))
+  // Documents are offered for the terms chosen in step 2.
+  const allTerms = picked.flatMap((id) => (details[id]?.terms ?? []).filter((t) => (termSel[id] ?? []).includes(t.id)).map((t) => ({ emp: details[id], term: t })))
   const applicableCount = (type: string) => allTerms.filter((x) => applicable(type, x.term)).length
   const termLabels = (type: string) => picked.length === 1 ? allTerms.filter((x) => applicable(type, x.term)).map((x) => `Term ${x.term.term_number}`) : []
 
@@ -472,19 +477,19 @@ export default function RequestWizard() {
 
   const canNext = [
     everyHasTerms,
-    docs.size > 0 && [...docs].some((d) => applicableCount(d) > 0),
-    termsOk && combos.length > 0,
+    termsOk,
+    docs.size > 0 && combos.length > 0,
     combos.length > 0 && !checking && !tooMany && !blocked,
     true,
   ][step]
 
   function goNext() {
-    if (step === 1) {
-      // default: the latest term of each employee, if the user hasn't chosen yet
+    if (step === 0) {
+      // default: the latest term of each employee that documents can be requested for, if none is chosen yet
       setTermSel((cur) => {
         const next = { ...cur }
         for (const id of picked) {
-          const terms = details[id]?.terms ?? []
+          const terms = (details[id]?.terms ?? []).filter((t) => role === 'ADMIN' || isPaid(t))
           if (!(next[id] ?? []).length && terms.length) next[id] = [terms.reduce((a, b) => (b.term_number > a.term_number ? b : a)).id]
         }
         return next
@@ -525,7 +530,7 @@ export default function RequestWizard() {
 
   return (
     <>
-      <PageHeader title="Request documents" subtitle="Choose who, which documents and which terms. You’ll review everything before submitting." actions={<HelpLink article="request-documents" />} />
+      <PageHeader title="New request" subtitle="Choose who, which terms and which documents. You’ll review everything before submitting." actions={<HelpLink article="request-documents" />} />
       <Stepper step={step} />
       <Card className="max-w-5xl">
         {unpaid.length > 0 && step <= 1 && (
@@ -539,9 +544,9 @@ export default function RequestWizard() {
           </div>
         )}
         {step === 0 && <EmployeeStep role={role} picked={picked} details={details} onToggle={toggleEmployee} onRemove={removeEmployee} />}
-        {step === 1 && <DocumentsStep docs={docs} setDocs={setDocs} types={typeList} applicableCount={applicableCount} termLabels={termLabels}
+        {step === 1 && <TermsStep role={role} picked={picked} details={details} termSel={termSel} setTermSel={setTermSel} />}
+        {step === 2 && <DocumentsStep docs={docs} setDocs={setDocs} types={typeList} applicableCount={applicableCount} termLabels={termLabels}
           totalTerms={allTerms.length} />}
-        {step === 2 && <TermsStep picked={picked} details={details} termSel={termSel} setTermSel={setTermSel} docs={docs} applicable={applicable} />}
         {step === 3 && <ReviewStep combos={combos} checks={checks} checking={checking} checkError={checkError} recheck={() => void runCheck()} skipped={skipped} blocked={blocked}
           onRemove={(k) => setExcluded((s) => new Set(s).add(k))} params={params} setParams={setParams} />}
         {step === 4 && (
@@ -572,7 +577,7 @@ export default function RequestWizard() {
           <Button variant="secondary" disabled={step === 0 || (role === 'USER' && step === 1)} onClick={() => setStep((s) => s - 1)}>Back</Button>
           <span className="text-xs text-slate-500">{step >= 2 && combos.length > 0 ? `${combos.length} request${combos.length === 1 ? '' : 's'}` : ''}</span>
           {step < 4
-            ? <Button disabled={!canNext} onClick={() => (role === 'USER' && step === 0 ? setStep(1) : goNext())}>{step === 3 ? 'Continue to confirmation' : 'Next'}</Button>
+            ? <Button disabled={!canNext} onClick={goNext}>{step === 3 ? 'Continue to confirmation' : 'Next'}</Button>
             : <Button loading={busy} disabled={combos.length === 0} onClick={submit}>Submit {combos.length} request{combos.length === 1 ? '' : 's'}</Button>}
         </NavBar>
       </Card>

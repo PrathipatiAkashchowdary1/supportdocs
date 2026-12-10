@@ -190,7 +190,7 @@ function UserDashboard({ data, base }: { data: DashboardData; base: string }) {
   return (
     <>
       <PageHeader title="Dashboard" subtitle="Your profile and document requests"
-        actions={<Link to={`${base}/requests/new`}><Button>Request documents</Button></Link>} />
+        actions={<Link to={`${base}/requests/new`}><Button>New request</Button></Link>} />
       {emp.data && !me ? (
         <Card className="mb-6" title="Finish your profile">
           <p className="text-sm text-slate-600">Complete your employee profile to start requesting documents.</p>
