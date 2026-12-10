@@ -92,7 +92,7 @@ export default function AppRoutes() {
           <Route path="letters" element={<Navigate to="/user/requests" replace />} />
           <Route path="letters/:id" element={<LetterWorkspacePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
-          <Route path="reports" element={<ReportsPage />} />
+          <Route path="reports" element={<Navigate to="/user" replace />} />
           <Route path="help" element={<HelpPage />} />
         </Route>
       </Route>

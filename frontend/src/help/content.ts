@@ -386,7 +386,7 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'reports', title: 'Reports and exports', category: 'documents', roles: ALL, related: ['request-statuses', 'activity-log'],
+    id: 'reports', title: 'Reports and exports', category: 'documents', roles: ['ADMIN', 'CONSULTANCY'], related: ['request-statuses', 'activity-log'],
     summary: 'See the numbers, and download your data as a spreadsheet.',
     blocks: [
       { t: 'ul', items: [

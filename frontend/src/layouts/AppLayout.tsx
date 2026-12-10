@@ -113,7 +113,6 @@ const NAV: Record<Role, NavGroup[]> = {
         { to: '/user/requests/new', label: 'New request', icon: 'plus' },
         { to: '/user/requests', label: 'My documents', icon: 'file', end: true, also: ['/user/letters'] },
         { to: '/user/payments', label: 'Payment history', icon: 'rupee' },
-        { to: '/user/reports', label: 'Reports & exports', icon: 'chart' },
       ],
     },
   ],
