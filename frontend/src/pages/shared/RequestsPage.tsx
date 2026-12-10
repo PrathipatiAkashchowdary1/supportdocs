@@ -108,7 +108,8 @@ export default function RequestsPage() {
 
   return (
     <>
-      <PageHeader title="Document requests" subtitle={isAdmin ? 'Review, approve and generate requested documents' : 'Track the progress of every document you requested'}
+      <PageHeader title={user?.role === 'USER' ? 'My documents' : 'Document requests'}
+        subtitle={isAdmin ? 'Review, approve and generate requested documents' : user?.role === 'USER' ? 'Follow each document, and open a generated one to preview or download the PDF' : 'Track the progress of every document you requested'}
         actions={<><HelpLink article="request-statuses" label="What do the statuses mean?" />{!isAdmin && <Link to={`${base}/requests/new`}><Button>+ New request</Button></Link>}</>} />
       {isAdmin && <Tabs tabs={tabs} active={queue} onChange={setQueue} />}
       <Card>

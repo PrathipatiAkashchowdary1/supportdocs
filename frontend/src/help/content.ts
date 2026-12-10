@@ -34,8 +34,8 @@ export const ARTICLES: Article[] = [
       { t: 'steps', roles: ['USER'], items: [
         '**Register.** The registration has five short steps: your details (including the **country you are going to**), compare the plans, add your terms with a plan each, pay by UPI, and submit the UTR. See *Registering step by step*.',
         '**Wait for verification.** The administrator checks your UTR. Meanwhile the documents in your plan are already with them. Follow the payment under **Payment history**.',
-        '**Follow your documents** under **My requests**. Each document moves from Pending to Approved and Generated.',
-        '**Download them** from **My documents**. Use **Preview** to read a document without leaving the list.',
+        '**Follow your documents** under **My documents**. Each document moves from Pending to Approved and Generated.',
+        '**Download them** from the same list: open a generated document, then **Preview** or **Download PDF**.',
         '**Need more?** Add another term with its own plan with **+ Add terms with plans** on **My profile**, or ask for a document your plan includes with **Request documents**.',
       ] },
       { t: 'p', roles: ['CONSULTANCY'], text: 'Support Docs gets HR documents for the people you place. You register each employee, choose a plan for each of their employment terms and pay by UPI; the documents in each plan are then requested automatically, and you follow everything from the employee’s page.' },
@@ -189,7 +189,8 @@ export const ARTICLES: Article[] = [
       { t: 'p', roles: REQUESTERS, text: 'Documents requested with a payment stay **Pending Admin** until the administrator has verified the payment. If the payment is not verified, those requests become **Cancelled**; they are requested again when you pay again.' },
       { t: 'p', roles: ['CONSULTANCY'], text: 'You see these statuses on each employee’s *Document requests* tab, and on the Dashboard under *Requests in progress*.' },
       { t: 'p', roles: ADMIN, text: 'Requests are grouped into queues on **Document requests**: Pending, Under review, Ready to generate (approved), Generated and Rejected, with live counts.' },
-      { t: 'link', to: 'requests', label: 'Open requests', roles: ['ADMIN', 'USER'] },
+      { t: 'link', to: 'requests', label: 'Open requests', roles: ['ADMIN'] },
+      { t: 'link', to: 'requests', label: 'Open My documents', roles: ['USER'] },
     ],
   },
   {
@@ -208,7 +209,8 @@ export const ARTICLES: Article[] = [
         'You can edit an open request (document type, term, extra details). The requester is notified of the change.',
         'A requester can cancel their request only before it is approved.',
       ] },
-      { t: 'link', to: 'requests', label: 'Open requests', roles: ['ADMIN', 'USER'] },
+      { t: 'link', to: 'requests', label: 'Open requests', roles: ['ADMIN'] },
+      { t: 'link', to: 'requests', label: 'Open My documents', roles: ['USER'] },
     ],
   },
   {
@@ -282,7 +284,8 @@ export const ARTICLES: Article[] = [
     id: 'documents', title: 'Previewing and downloading documents', category: 'documents', roles: ALL, related: ['faq', 'generate-documents'],
     summary: 'Open a generated document, zoom, and download the PDF.',
     blocks: [
-      { t: 'p', roles: ['USER', 'ADMIN'], text: 'Every document in the documents list has a **Preview** button that opens the PDF in a window, and **Open** for the full document page: the PDF on the right and its details on the left (company, term, letter date, template version and the request it belongs to).' },
+      { t: 'p', roles: ['USER'], text: 'Open **My documents** and choose a generated document. Its page lists the PDF with **Preview**, which opens the full document page: the PDF on the right and its details on the left, and **Download PDF**.' },
+      { t: 'p', roles: ['ADMIN'], text: 'Every document in the documents list has a **Preview** button that opens the PDF in a window, and **Open** for the full document page: the PDF on the right and its details on the left (company, term, letter date, template version and the request it belongs to).' },
       { t: 'p', roles: ['CONSULTANCY'], text: 'Open the employee from **My employees**, then the *Generated documents* tab. **Preview** opens the PDF in a window; **Download PDF** saves it.' },
       { t: 'ul', items: [
         '**Zoom** with the − and + buttons, or **Fit width**. **Page** with ‹ and › when a document has more than one page.',
@@ -294,7 +297,8 @@ export const ARTICLES: Article[] = [
       { t: 'p', roles: REQUESTERS, text: 'You only ever see the current version of a document. If a document was withdrawn, it disappears from your list.' },
       { t: 'p', roles: ['CONSULTANCY'], text: 'The Dashboard also shows *Recently generated documents* across all your employees.' },
       { t: 'p', roles: ADMIN, text: 'Admins also see who generated a document, its full version history, and the other documents of the same request (for example the other months of a payslip batch).' },
-      { t: 'link', to: 'letters', label: 'Open documents', roles: ['ADMIN', 'USER'] },
+      { t: 'link', to: 'letters', label: 'Open documents', roles: ['ADMIN'] },
+      { t: 'link', to: 'requests', label: 'Open My documents', roles: ['USER'] },
     ],
   },
   {

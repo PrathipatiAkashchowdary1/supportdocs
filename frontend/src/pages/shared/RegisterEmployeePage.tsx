@@ -203,7 +203,7 @@ function Finished({ emp, base, isUser, onAnother, onNewTerm }: { emp: Employee; 
       <h2 className="mt-4 text-lg font-semibold text-slate-900">{pending ? 'Registration submitted' : 'Registration complete'}</h2>
       <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
         {pending
-          ? `${emp.full_name}: the documents in each term’s plan were sent to the administrator with the payment. The administrator verifies the payment first, then works on the documents — follow them on ${isUser ? 'My requests' : 'the employee’s page'}.`
+          ? `${emp.full_name}: the documents in each term’s plan were sent to the administrator with the payment. The administrator verifies the payment first, then works on the documents — follow them on ${isUser ? 'My documents' : 'the employee’s page'}.`
           : `${emp.full_name}: every term is paid.`}
       </p>
       <ul className="mx-auto mt-3 max-w-sm space-y-1 text-sm">

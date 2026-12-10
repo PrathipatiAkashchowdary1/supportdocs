@@ -111,8 +111,7 @@ const NAV: Record<Role, NavGroup[]> = {
       title: 'Documents',
       items: [
         { to: '/user/requests/new', label: 'Request documents', icon: 'plus' },
-        { to: '/user/requests', label: 'My requests', icon: 'file', end: true },
-        { to: '/user/letters', label: 'My documents', icon: 'filecheck' },
+        { to: '/user/requests', label: 'My documents', icon: 'file', end: true, also: ['/user/letters'] },
         { to: '/user/payments', label: 'Payment history', icon: 'rupee' },
         { to: '/user/reports', label: 'Reports & exports', icon: 'chart' },
       ],
@@ -137,7 +136,7 @@ function Breadcrumbs({ base, role }: { base: string; role: Role }) {
   const parts = pathname.slice(base.length).split('/').filter(Boolean)
   const crumbs = parts.map((seg, i) => {
     const to = `${base}/${parts.slice(0, i + 1).join('/')}`
-    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role !== 'ADMIN' && seg === 'payments' ? 'Payment history' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
+    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role !== 'ADMIN' && seg === 'payments' ? 'Payment history' : role === 'USER' && (seg === 'requests' || seg === 'letters') ? 'My documents' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
     return { to, label, last: i === parts.length - 1 }
   })
   return (

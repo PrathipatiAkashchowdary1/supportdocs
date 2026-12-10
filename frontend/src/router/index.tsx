@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Spinner } from '../components/ui'
 import AppLayout from '../layouts/AppLayout'
 import SiteLayout from '../layouts/SiteLayout'
@@ -89,7 +89,7 @@ export default function AppRoutes() {
           <Route path="requests" element={<RequestsPage />} />
           <Route path="requests/new" element={<RequestWizard />} />
           <Route path="requests/:id" element={<RequestDetailPage />} />
-          <Route path="letters" element={<LettersPage />} />
+          <Route path="letters" element={<Navigate to="/user/requests" replace />} />
           <Route path="letters/:id" element={<LetterWorkspacePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="reports" element={<ReportsPage />} />

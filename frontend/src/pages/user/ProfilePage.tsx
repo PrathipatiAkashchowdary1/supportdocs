@@ -133,7 +133,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-24">
-          <Card title="My documents" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>All requests</Link>}>
+          <Card title="My documents" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>View all</Link>}>
             <ul className="divide-y divide-slate-100">
               {docs.map((d) => (
                 <li key={d.label}>

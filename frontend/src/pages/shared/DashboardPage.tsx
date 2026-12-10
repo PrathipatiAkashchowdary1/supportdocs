@@ -219,10 +219,10 @@ function UserDashboard({ data, base }: { data: DashboardData; base: string }) {
         ['Total requests', stat(data, 'total_requests')],
       ]} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="My recent requests" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>All requests</Link>}>
+        <Card title="My recent requests" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>My documents</Link>}>
           <RequestTable rows={data.recent_requests} base={base} empty="You haven’t requested anything yet." />
         </Card>
-        <Card title="My documents" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/letters`}>All documents</Link>}>
+        <Card title="Ready to download" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>My documents</Link>}>
           <DataTable rows={data.recent_letters} empty="Approved documents will appear here."
             columns={[
               { header: 'Number', render: (l) => l.letter_number },
