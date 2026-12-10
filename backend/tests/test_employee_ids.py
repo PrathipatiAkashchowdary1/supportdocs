@@ -28,6 +28,9 @@ def test_company_on_a_term_brings_an_employee_id(client, admin, cons_a, company)
     assert client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"department": "Web"}).json()["employee_code"] == "VO-7"
     # the owner sees it too
     assert _term_of(client, cons_a, eid, tid)["employee_code"] == "VO-7"
+    # an admin can clear it on purpose; it is not put back until the company is set again
+    assert client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"employee_code": None}).json()["employee_code"] is None
+    assert client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"department": "UI"}).json()["employee_code"] is None
 
 
 def test_document_generates_without_a_typed_employee_id(client, admin, cons_a, company, monkeypatch):

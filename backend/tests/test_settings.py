@@ -165,7 +165,9 @@ def test_blocking_ignores_gaps_only_an_admin_can_fix(client, admin, cons_a, comp
     eid = client.post("/api/employees", headers=cons_a, json={"full_name": "No Code"}).json()["id"]
     tid = client.post(f"/api/employees/{eid}/terms", headers=cons_a,
                       json={"designation": "Dev", "joining_date": "2025-01-01", "leaving_date": "2025-12-31"}).json()["id"]
-    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"company_id": company["id"]})  # no Employee ID yet
+    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"company_id": company["id"]})
+    # setting the company assigns an Employee ID automatically; clear it to leave a gap only an admin can fill
+    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"employee_code": None})
     put(client, admin, requests__block_incomplete=True)
     item = {"employee_id": eid, "employee_term_id": tid, "letter_type": "Experience Letter"}
     assert client.post("/api/letter-requests/check", headers=cons_a, json={"items": [item]}).json()["results"][0]["ok"] is False

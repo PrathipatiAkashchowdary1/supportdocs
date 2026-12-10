@@ -225,7 +225,8 @@ def update_term(
         setattr(term, k, v)
     audit.log(db, request, user, "TERM_UPDATED", "employee_term", term.id, old=old, new=changes)
     events.term_updated(db, emp, user, term.term_number, [k for k in changes if changes[k] != old[k]])
-    _auto_employee_id(db, request, user, emp, term)
+    if "company_id" in changes:  # only when a company is set, so an admin who clears the ID on purpose is not overridden
+        _auto_employee_id(db, request, user, emp, term)
     requested = 0
     if term.payment_status == plans.APPROVED and term.plan_code and "plan_code" in changes and old["plan_code"] != term.plan_code:
         # An administrator moved a paid term to another plan: request the documents the new plan adds.
