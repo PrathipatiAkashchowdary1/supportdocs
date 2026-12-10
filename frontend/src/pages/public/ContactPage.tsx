@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { InquiryForm } from '../../components/site/InquiryForm'
 import { useSite } from '../../hooks/useSite'
 
@@ -26,7 +25,6 @@ export default function ContactPage() {
               </div>
             ))}
           </dl>
-          <Link to="/pricing" className="mt-6 inline-flex text-sm font-semibold text-brand-700 hover:text-brand-900">View pricing <span aria-hidden="true" className="ml-2">→</span></Link>
         </div>
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
           <h2 className="text-xl font-semibold text-slate-900">Send us a message</h2>

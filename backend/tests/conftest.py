@@ -27,11 +27,13 @@ def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     login_limiter.reset()
-    from app.services import app_settings
+    from app.services import app_settings, plans
 
     app_settings.invalidate()
+    plans.invalidate()
     yield
     app_settings.invalidate()
+    plans.invalidate()
 
 
 @pytest.fixture(autouse=True)

@@ -10,9 +10,7 @@ const CompaniesPage = lazy(() => import('../pages/admin/CompaniesPage'))
 const ConsultancyProfilePage = lazy(() => import('../pages/consultancy/ConsultancyProfilePage'))
 const ConsultanciesPage = lazy(() => import('../pages/admin/ConsultanciesPage'))
 const ContactPage = lazy(() => import('../pages/public/ContactPage'))
-const ConsultancyServicesPage = lazy(() => import('../pages/public/ConsultancyServicesPage'))
 const InquiriesPage = lazy(() => import('../pages/admin/InquiriesPage'))
-const PricingPage = lazy(() => import('../pages/public/PricingPage'))
 const RegisterPage = lazy(() => import('../pages/public/RegisterPage'))
 const SiteContentPage = lazy(() => import('../pages/admin/SiteContentPage'))
 const HelpPage = lazy(() => import('../pages/shared/HelpPage'))
@@ -50,8 +48,8 @@ export default function AppRoutes() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/letter-types" element={<LetterTypesPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/services" element={<ConsultancyServicesPage />} />
+        <Route path="/pricing" element={<Navigate to="/" replace />} />
+        <Route path="/services" element={<Navigate to="/" replace />} />
       </Route>
 
       <Route path="/admin" element={<RequireRole role="ADMIN" />}>

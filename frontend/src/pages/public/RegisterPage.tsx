@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { InquiryForm } from '../../components/site/InquiryForm'
 
 const steps = [
@@ -23,7 +22,6 @@ export default function RegisterPage() {
               </li>
             ))}
           </ol>
-          <p className="mt-9 text-sm text-slate-600">Want to see the cost first? <Link to="/pricing" className="font-semibold text-brand-700 hover:text-brand-900">View pricing</Link></p>
         </div>
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
           <h2 className="text-xl font-semibold text-slate-900">Your details</h2>

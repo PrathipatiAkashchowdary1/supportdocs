@@ -11,6 +11,7 @@ from decimal import Decimal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,6 +26,7 @@ from app.models import (
     LetterRequest,
     RequestStatus,
     Role,
+    SiteContent,
     User,
 )
 from app.routers.deps import current_user, require_admin
@@ -116,6 +118,54 @@ def upi_uri(upi_id: str, payee: str, amount: str, note: str) -> str:
 def list_plans(_: User = Depends(current_user)) -> dict:
     cfg = app_settings.current()
     return {**plans.catalog(), "upi_configured": bool(cfg.upi_id)}
+
+
+class PlanEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    code: str
+    category: str = Field(min_length=1, max_length=40)
+    amount: Decimal = Field(ge=0, le=plans.MAX_AMOUNT, decimal_places=2)
+    features: list[str] = Field(max_length=len(plans.FEATURES))
+
+
+class PlansIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plans: list[PlanEdit]
+
+
+@router.get("/api/admin/plans")
+def get_plan_settings(_: User = Depends(require_admin)) -> dict:
+    """The plans in effect and the original ones (for "Restore defaults")."""
+    return {"values": plans.catalog(), "defaults": plans.catalog(plans.DEFAULT_PLANS)}
+
+
+@router.put("/api/admin/plans")
+def put_plan_settings(body: PlansIn, request: Request, db: Session = Depends(get_db),
+                      admin: User = Depends(require_admin)) -> dict:
+    """Change each plan's category, price and what it includes. New prices apply to payments made from now on."""
+    keys = {f.key for f in plans.FEATURES}
+    if sorted(e.code for e in body.plans) != sorted(plans.CODES):
+        raise AppError(422, "INVALID_PLANS", "Send every plan exactly once.")
+    for i, e in enumerate(body.plans):
+        unknown = [f for f in e.features if f not in keys]
+        if unknown:
+            raise AppError(422, "VALIDATION_ERROR", "Unknown item in the plan.",
+                           [{"field": f"plans.{i}.features", "message": f"Unknown: {', '.join(unknown)}"}])
+    before = plans.catalog()
+    value = {"plans": [{"code": e.code, "category": e.category, "amount": f"{e.amount:.2f}", "features": sorted(set(e.features))}
+                       for e in body.plans]}
+    row = db.get(SiteContent, plans.STORE_KEY)
+    if row is None:
+        db.add(SiteContent(key=plans.STORE_KEY, value=value, updated_by=admin.id))
+    else:
+        row.value, row.updated_by = value, admin.id
+    changed = [p["code"] for p, q in zip(before["plans"], value["plans"], strict=True)
+               if (p["category"], f'{Decimal(p["amount"]):.2f}', sorted(p["features"])) != (q["category"], q["amount"], q["features"])]
+    if changed:
+        audit.log(db, request, admin, "PLANS_UPDATED", "site", None, new={"plans": changed})
+    db.commit()
+    plans.invalidate()
+    return {"values": plans.catalog(), "defaults": plans.catalog(plans.DEFAULT_PLANS)}
 
 
 def _qr(emp: Employee, term_ids: list[int], user: User) -> dict:
