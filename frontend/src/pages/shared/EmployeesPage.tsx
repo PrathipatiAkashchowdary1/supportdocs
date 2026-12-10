@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
 import { usePaged } from '../../hooks/usePaged'
 import type { Employee } from '../../types'
+import { jobInfo } from '../../utils/employee'
 
 export default function EmployeesPage() {
   const { user } = useAuth()
@@ -27,8 +28,8 @@ export default function EmployeesPage() {
         <DataTable<Employee> rows={data?.items} loading={loading} error={error} onRetry={reload} empty="No employees found."
           columns={[
             { header: 'Name', render: (e) => <Link className="font-medium text-brand-600 hover:underline" to={`${base}/employees/${e.id}`}>{e.full_name}</Link> },
-            { header: 'Employee ID', render: (e) => e.employee_code ?? '—' },
-            { header: 'Designation', render: (e) => e.designation ?? '—' },
+            { header: 'Employee ID', render: (e) => jobInfo(e).code ?? '—' },
+            { header: 'Designation', render: (e) => jobInfo(e).designation ?? '—' },
             { header: 'Owner', render: (e) => e.consultancy_name ?? 'Individual user' },
             { header: 'Plan', render: (e) => (
               <div className="flex items-center gap-2">

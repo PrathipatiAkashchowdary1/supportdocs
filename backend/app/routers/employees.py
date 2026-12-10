@@ -16,7 +16,7 @@ from app.schemas.schemas import (
     TermOut,
     TermPatch,
 )
-from app.services import audit, events, plan_requests, plans
+from app.services import audit, employee_ids, events, plan_requests, plans
 from app.services.access import consultancy_id_for, get_employee_or_404, scoped_employees
 from app.services.pagination import PageParams, paginate
 
@@ -190,9 +190,20 @@ def create_term(
         raise AppError(409, "TERM_EXISTS", f"Term {data['term_number']} already exists for this employee.") from exc
     audit.log(db, request, user, "TERM_CREATED", "employee_term", term.id, new={**data, "employee_id": emp.id})
     events.term_created(db, emp, user, term.term_number)
+    _auto_employee_id(db, request, user, emp, term)
     db.commit()
     db.refresh(term)
     return TermOut.model_validate(term).model_dump(mode="json")
+
+
+def _auto_employee_id(db: Session, request: Request, user: User, emp: Employee, term: EmployeeTerm) -> None:
+    """A term with a company but no Employee ID gets one (consultancies and users never enter it)."""
+    if term.company_id is None:
+        return
+    code = employee_ids.ensure(db, emp, term, db.get(Company, term.company_id))
+    if code:
+        audit.log(db, request, user, "EMPLOYEE_ID_ASSIGNED", "employee_term", term.id,
+                  new={"employee_id": emp.id, "term": term.term_number, "employee_code": code, "automatic": True})
 
 
 @router.patch("/{employee_id}/terms/{term_id}")
@@ -214,6 +225,7 @@ def update_term(
         setattr(term, k, v)
     audit.log(db, request, user, "TERM_UPDATED", "employee_term", term.id, old=old, new=changes)
     events.term_updated(db, emp, user, term.term_number, [k for k in changes if changes[k] != old[k]])
+    _auto_employee_id(db, request, user, emp, term)
     requested = 0
     if term.payment_status == plans.APPROVED and term.plan_code and "plan_code" in changes and old["plan_code"] != term.plan_code:
         # An administrator moved a paid term to another plan: request the documents the new plan adds.

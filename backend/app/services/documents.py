@@ -14,7 +14,7 @@ from app.document_engine import context as ctxmod
 from app.document_engine.pdf import PdfConversionError, convert_docx_to_pdf, validate_pdf_data
 from app.document_engine.replacer import find_placeholders, render_docx
 from app.models import Company, Employee, EmployeeTerm, Letter, LetterRequest, LetterStatus, LetterTemplate, User
-from app.services import health, storage
+from app.services import employee_ids, health, storage
 from app.services.numbering import next_number
 
 
@@ -90,6 +90,8 @@ def generation_plan(db: Session, req: LetterRequest) -> dict[str, Any]:
             if f in ctxmod.ALLOWED_PARAMS:
                 if not (payslip and f in PAYSLIP_AUTO_FIELDS):
                     request_missing.append(f)
+            elif f == "employee_code":
+                continue  # assigned automatically when the document is generated (services/employee_ids.py)
             elif ctxmod.field_category(f) in ("employee", "admin"):
                 employee_missing.append(f)
             else:
@@ -217,6 +219,7 @@ def generate_letter(
     db: Session, req: LetterRequest, admin: User, company: Company, template: LetterTemplate,
     letter_date: date, params: dict[str, Any] | None, supersedes: Letter | None = None,
 ) -> Letter:
+    employee_ids.ensure(db, req.employee, req.employee_term, company)  # consultancies and users never enter one
     result = validate_assignment(req, company, template, letter_date, params)
     if not result.valid:
         raise AppError(422, "MISSING_REQUIRED_FIELDS", "Letter cannot be generated.", result.missing_fields)

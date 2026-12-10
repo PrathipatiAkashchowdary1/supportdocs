@@ -10,6 +10,7 @@ import { useBase } from '../../hooks/useBase'
 import { useFetch } from '../../hooks/useFetch'
 import { downloadFile } from '../../services/api'
 import type { Employee, Letter, LetterRequest, Page } from '../../types'
+import { jobInfo } from '../../utils/employee'
 import { fmtDate } from '../../utils/format'
 
 export function EmployeeView({ employeeId }: { employeeId: number }) {
@@ -29,13 +30,14 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
   const showEmployment = user?.role !== 'CONSULTANCY'
   const canRequest = !isAdmin
   const terms = emp.terms ?? []
+  const job = jobInfo(emp)
   const paid = terms.some(isPaid)  // documents can be requested for terms whose plan is active
   const requests = history.data?.items ?? []
   const open = requests.filter((r) => !['GENERATED', 'REJECTED', 'CANCELLED'].includes(r.status)).length
 
   return (
     <>
-      <PageHeader title={emp.full_name} subtitle={[emp.designation, emp.employee_code && `ID ${emp.employee_code}`].filter(Boolean).join(' · ') || undefined}
+      <PageHeader title={emp.full_name} subtitle={[job.designation, job.code && `ID ${job.code}`].filter(Boolean).join(' · ') || undefined}
         actions={<>
           <StatusBadge status={emp.employment_status} />
           {user?.role !== 'CONSULTANCY' && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
@@ -58,10 +60,10 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
           <Card title="Summary" className="lg:col-span-2">
             <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {([
-                ['Employee ID', emp.employee_code],
+                ['Employee ID', job.code],
                 ['Country going to', emp.destination_country],
-                ['Designation', emp.designation],
-                ['Department', emp.department],
+                ['Designation', job.designation],
+                ['Department', job.department],
                 ['Managed by', emp.consultancy_name ?? 'Individual user'],
                 ['Email', emp.email],
                 ['Phone', emp.phone],
@@ -104,9 +106,9 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
       {tab === 'employment' && showEmployment && (
         <Card title="Employment information" className="max-w-3xl">
           <dl className="divide-y divide-slate-100">
-            <DetailRow label="Employee ID">{emp.employee_code ?? '—'}</DetailRow>
-            <DetailRow label="Designation">{emp.designation ?? '—'}</DetailRow>
-            <DetailRow label="Department">{emp.department ?? '—'}</DetailRow>
+            <DetailRow label="Employee ID">{job.code ?? '—'}</DetailRow>
+            <DetailRow label="Designation">{job.designation ?? '—'}</DetailRow>
+            <DetailRow label="Department">{job.department ?? '—'}</DetailRow>
             <DetailRow label="Status"><StatusBadge status={emp.employment_status} /></DetailRow>
             <DetailRow label="Managed by">{emp.consultancy_name ?? 'Individual user'}</DetailRow>
             <DetailRow label="Company (latest term)">{terms[terms.length - 1]?.company_name ?? '—'}</DetailRow>
