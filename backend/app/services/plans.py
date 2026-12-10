@@ -39,7 +39,8 @@ class Plan:
 FEATURES: tuple[Feature, ...] = (
     Feature("offer", "Offer letter", ("Offer Letter", "Internship Offer Letter")),
     Feature("appointment", "Appointment letter", ("Appointment Letter",)),
-    Feature("experience", "Experience letter / certificate", ("Experience Letter", "Internship Certificate")),
+    Feature("experience", "Experience letter", ("Experience Letter",)),
+    Feature("certificate", "Internship certificate", ("Internship Certificate",)),
     Feature("relieving", "Relieving letter", ("Relieving Letter",)),
     Feature("payslips", "Payslips", ("Payslip",)),
     Feature("hike", "Hike letter", ("Hike Letter",)),
@@ -60,6 +61,7 @@ _GRID = {
     "offer":              "0111111",
     "appointment":        "0001111",
     "experience":         "1111111",
+    "certificate":        "1111111",
     "relieving":          "0001111",
     "payslips":           "0011111",
     "hike":               "0001111",
@@ -113,6 +115,7 @@ DEFAULT_CATALOG = Catalog(DEFAULT_PLANS, FEATURES)
 # cache, refreshed after every save and at most ``TTL_SECONDS`` old otherwise (the same rule as Settings). Anything invalid
 # in the stored document is skipped, never fatal; with no usable plans the defaults apply.
 STORE_KEY = "plans"
+STORE_VERSION = 2  # 2: "Experience letter / certificate" became "Experience letter" + "Internship certificate"
 TTL_SECONDS = 15.0
 _cache: tuple[float, Catalog] | None = None
 
@@ -153,6 +156,8 @@ def _apply(doc: object) -> Catalog:
         name = _text(e.get("name"), 40) or (base.name if base else code.replace("PLAN_", "Plan "))
         category = _text(e.get("category"), 40) or (base.category if base else name)
         feats = e.get("features")
+        if isinstance(feats, list) and doc.get("version", 1) < 2 and "experience" in feats:
+            feats = [*feats, "certificate"]  # saved before the split: the old item covered both documents
         chosen = frozenset(f for f in feats if f in keys) if isinstance(feats, list) else (base.features if base else frozenset())
         plans_.append(Plan(code, name, category, amount, chosen))
     return Catalog(tuple(plans_) or DEFAULT_PLANS, tuple(features))

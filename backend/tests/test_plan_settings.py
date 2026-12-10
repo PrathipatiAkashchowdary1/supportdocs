@@ -107,3 +107,24 @@ def test_plans_in_use_cannot_be_removed(client, admin, cons_a):
     body["plans"] = [p for p in body["plans"] if p["code"] != "PLAN_3"]
     r = client.put("/api/admin/plans", headers=admin, json=body)
     assert r.status_code == 409 and r.json()["error"]["code"] == "PLAN_IN_USE"
+
+
+def test_old_saved_plans_keep_the_certificate_after_the_split(client, admin, cons_a):
+    """Plans saved when one item covered the experience letter and the certificate keep both documents."""
+    from app.database.session import session_factory
+    from app.models import SiteContent
+    from app.services import plans as plans_service
+
+    old = {"plans": [{"code": "PLAN_1", "category": "Course", "amount": "1000", "features": ["experience"]},
+                     {"code": "PLAN_2", "category": "Internship", "amount": "2000", "features": ["offer"]}]}
+    with session_factory()() as db:
+        db.add(SiteContent(key=plans_service.STORE_KEY, value=old))
+        db.commit()
+    plans_service.invalidate()
+    p = {x["code"]: x for x in client.get("/api/plans", headers=cons_a).json()["plans"]}
+    assert set(p["PLAN_1"]["features"]) == {"experience", "certificate"}
+    assert p["PLAN_1"]["letter_types"] == ["Experience Letter", "Internship Certificate"]
+    assert "certificate" not in p["PLAN_2"]["features"]
+    # once saved again, the items are separate: the certificate can be taken off on its own
+    r = _edit(client, admin, PLAN_1={"features": ["experience"]})
+    assert r.status_code == 200 and _plans(client, cons_a)["PLAN_1"]["letter_types"] == ["Experience Letter"]

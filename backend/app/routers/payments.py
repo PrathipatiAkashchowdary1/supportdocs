@@ -216,7 +216,7 @@ def put_plan_settings(body: PlansIn, request: Request, db: Session = Depends(get
     if dup:
         raise AppError(422, "INVALID_PLANS", f"Two plans are called “{dup}”. Give each plan its own name.")
 
-    value = {"plans": out, "features": features}
+    value = {"version": plans.STORE_VERSION, "plans": out, "features": features}
     before = plans.catalog()
     row = db.get(SiteContent, plans.STORE_KEY)
     if row is None:
