@@ -11,8 +11,10 @@ import { Button, Card, DataTable, Modal, SelectField, StatusBadge, TextAreaField
 const blank = { full_name: '', employee_code: '', email: '', phone: '', gender: '', date_of_birth: '', destination_country: '', designation: '', department: '', address: '', employment_status: 'ACTIVE' }
 
 /** Suggestions for "Country going to"; any other country can be typed. */
-const COUNTRIES = ['Australia', 'Canada', 'France', 'Germany', 'Ireland', 'Italy', 'Japan', 'Netherlands', 'New Zealand', 'Poland', 'Qatar',
-  'Saudi Arabia', 'Singapore', 'Sweden', 'Switzerland', 'United Arab Emirates', 'United Kingdom', 'United States']
+const COUNTRIES = ['Australia', 'Austria', 'Bahrain', 'Belgium', 'Canada', 'Czech Republic', 'Denmark', 'Finland', 'France', 'Germany',
+  'Hungary', 'Ireland', 'Italy', 'Japan', 'Kuwait', 'Latvia', 'Lithuania', 'Luxembourg', 'Malaysia', 'Malta', 'Netherlands', 'New Zealand',
+  'Norway', 'Oman', 'Poland', 'Portugal', 'Qatar', 'Saudi Arabia', 'Singapore', 'South Korea', 'Spain', 'Sweden', 'Switzerland',
+  'United Arab Emirates', 'United Kingdom', 'United States', 'Other']
 
 export function EmployeeForm({ employee, onSaved, onCancel, submitLabel }: { employee?: Employee; onSaved: (e: Employee) => void; onCancel?: () => void; submitLabel?: string }) {
   const toast = useToast()
@@ -54,9 +56,9 @@ export function EmployeeForm({ employee, onSaved, onCancel, submitLabel }: { emp
       <TextField label="Phone" value={v.phone} onChange={set('phone')} error={errors.phone} />
       <SelectField label="Gender" value={v.gender} onChange={set('gender')} placeholder="Select…" options={['Male', 'Female', 'Other'].map((x) => ({ value: x, label: x }))} error={errors.gender} />
       <TextField label="Date of birth" type="date" value={v.date_of_birth} onChange={set('date_of_birth')} />
-      <TextField label="Country going to" value={v.destination_country} onChange={set('destination_country')} error={errors.destination_country}
-        list="country-options" placeholder="e.g. Canada" hint="The country the documents are needed for" maxLength={100} autoComplete="off" />
-      <datalist id="country-options">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
+      <SelectField label="Country going to" value={v.destination_country} onChange={set('destination_country')} placeholder="Select…"
+        hint="The country the documents are needed for" error={errors.destination_country}
+        options={[...COUNTRIES, ...(v.destination_country && !COUNTRIES.includes(v.destination_country) ? [v.destination_country] : [])].map((x) => ({ value: x, label: x }))} />
       {!simple && <>
         <TextField label="Designation" value={v.designation} onChange={set('designation')} />
         <TextField label="Department" value={v.department} onChange={set('department')} />

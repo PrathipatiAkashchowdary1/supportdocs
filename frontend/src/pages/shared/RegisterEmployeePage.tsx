@@ -210,7 +210,7 @@ function Finished({ emp, base, isUser, onAnother, onNewTerm }: { emp: Employee; 
         {terms.map((t) => <li key={t.id} className="flex items-center justify-between gap-3"><span>Term {t.term_number}{t.designation ? ` · ${t.designation}` : ''}</span><StatusBadge status={t.payment_status} /></li>)}
       </ul>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {isUser && <Link to={`${base}/requests`}><Button variant="secondary">View my requests</Button></Link>}
+        {isUser && <Link to={`${base}/requests`}><Button variant="secondary">View my documents</Button></Link>}
         <Link to={isUser ? `${base}/profile` : `${base}/employees/${emp.id}`}><Button variant="secondary">{isUser ? 'Go to my profile' : 'View employee'}</Button></Link>
         <Button variant="secondary" onClick={onNewTerm}>Add more terms</Button>
         {!isUser && <Button onClick={onAnother}>Register another employee</Button>}

@@ -318,7 +318,8 @@ function Result({ result, combos, base, onRetry, onAnother }: {
 }) {
   const failed = result.results.filter((r) => !r.success)
   const ref = result.batch_id.slice(0, 8).toUpperCase()
-  const isConsultancy = useAuth().user?.role === 'CONSULTANCY'
+  const role = useAuth().user?.role
+  const isConsultancy = role === 'CONSULTANCY'
   // A consultancy follows requests on each employee's page (it has no request list).
   const people = [...new Map(combos.map((c) => [c.employee.id, c.employee])).values()]
   return (
@@ -351,7 +352,7 @@ function Result({ result, combos, base, onRetry, onAnother }: {
           </div>
         )}
         <div className="mt-6 flex flex-wrap gap-2">
-          {!isConsultancy ? <Link to={`${base}/requests`}><Button>View my requests</Button></Link>
+          {!isConsultancy ? <Link to={`${base}/requests`}><Button>{role === 'USER' ? 'View my documents' : 'View requests'}</Button></Link>
             : people.length === 1 ? <Link to={`${base}/employees/${people[0].id}?tab=requests`}><Button>View {people[0].full_name}’s requests</Button></Link>
             : <Link to={`${base}/employees`}><Button>View my employees</Button></Link>}
           {failed.length > 0 && <Button variant="secondary" onClick={() => onRetry(failed.map((f) => combos[f.index]).filter(Boolean))}>Fix and resubmit failed</Button>}
