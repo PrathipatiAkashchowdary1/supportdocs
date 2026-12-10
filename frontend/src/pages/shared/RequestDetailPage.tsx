@@ -11,6 +11,8 @@ import { ApiError, api, downloadFile } from '../../services/api'
 import type { Employee, HistoryItem, Letter, LetterRequest, Page } from '../../types'
 import { fmtDate } from '../../utils/format'
 import { HelpLink } from '../../components/HelpLink'
+import { TermModal } from '../../components/employee'
+import { planName } from '../../utils/plans'
 
 // Mirrors the server (services/workflow.py). The backend enforces all of this; the UI only reflects it.
 const PRE_APPROVAL = ['SUBMITTED', 'PENDING_ADMIN', 'ASSIGNED', 'VALIDATING', 'UNDER_REVIEW']
@@ -91,8 +93,34 @@ function ApproveModal({ req, onClose, onDone }: { req: LetterRequest; onClose: (
   )
 }
 
-/** Admin decision panel: review -> approve / reject. Generation unlocks only after approval. */
-function ReviewPanel({ req, onChanged }: { req: LetterRequest; onChanged: () => void }) {
+const STEPS = ['Submitted', 'Review', 'Approved', 'Generated']
+function stepIndex(status: string): number {
+  if (status === 'UNDER_REVIEW') return 1
+  if (GENERATABLE.includes(status)) return 2
+  if (status === 'GENERATED' || status === 'AVAILABLE') return 3
+  return 0
+}
+
+/** Where this request is on its way: Submitted, Review, Approved, Generated. */
+function StepBar({ status }: { status: string }) {
+  if (status === 'REJECTED' || status === 'CANCELLED') {
+    return <p className="mb-5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600">This request is {status === 'REJECTED' ? 'rejected' : 'cancelled'}. No further steps.</p>
+  }
+  const at = stepIndex(status)
+  return (
+    <ol aria-label="Progress" className="mb-5 grid grid-cols-4 gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-card">
+      {STEPS.map((label, i) => (
+        <li key={label} aria-current={i === at ? 'step' : undefined} className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:justify-center sm:gap-2">
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${i < at ? 'bg-emerald-500 text-white' : i === at ? 'bg-brand-600 text-white ring-4 ring-brand-100' : 'bg-slate-100 text-slate-500'}`}>{i < at ? '✓' : i + 1}</span>
+          <span className={`text-xs font-medium sm:text-sm ${i === at ? 'text-brand-800' : i < at ? 'text-slate-700' : 'text-slate-400'}`}>{label}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Sticky admin bar: the next step as one big button, plus Reject. Generation itself lives in the panel below. */
+function ActionBar({ req, onChanged }: { req: LetterRequest; onChanged: () => void }) {
   const toast = useToast()
   const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -103,21 +131,45 @@ function ReviewPanel({ req, onChanged }: { req: LetterRequest; onChanged: () => 
     catch (e) { toast.push('error', e instanceof ApiError ? e.message : 'Action failed') } finally { setBusy(false) }
   }
   const done = () => { setDialog(null); onChanged() }
+  const help = beforeApproval
+    ? (req.status === 'UNDER_REVIEW' ? 'You are reviewing this request. Approving lets the system create the PDF. Rejecting sends your reason back to the requester.' : 'Check the details below. Start review to mark that you are looking at it, or approve straight away.')
+    : req.status === 'REGENERATION_REQUESTED' ? 'The requester asked for a new copy. Choose the options below and generate again.'
+    : 'Approved. Choose the company and template in “Generate document” below, then press Generate.'
   return (
-    <Card title="Review">
-      <div className="flex items-center justify-between"><span className="text-sm text-slate-500">Current status</span><StatusBadge status={req.status} /></div>
-      {beforeApproval && <p className="mt-3 text-sm text-slate-600">Check the employee and term details, then approve or reject. Only approved requests can be generated.</p>}
-      {req.status === 'APPROVED' && <p className="mt-3 text-sm text-slate-600">Approved. Choose a company and template below to generate the PDF.</p>}
-      {req.status === 'REGENERATION_REQUESTED' && <p className="mt-3 text-sm text-slate-600">The requester asked for this letter to be regenerated.</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {beforeApproval && req.status !== 'UNDER_REVIEW' && <Button variant="secondary" loading={busy} onClick={startReview}>Start review</Button>}
-        {beforeApproval && <Button onClick={() => setDialog('approve')}>Approve</Button>}
-        <Button variant="danger" onClick={() => setDialog('reject')}>Reject</Button>
+    <>
+    {/* Dialogs sit outside the bar: its blur effect would otherwise trap them inside it. */}
+    {dialog === 'approve' && <ApproveModal req={req} onClose={() => setDialog(null)} onDone={done} />}
+    {dialog === 'reject' && <RejectModal req={req} onClose={() => setDialog(null)} onDone={done} />}
+    <div className="sticky top-16 z-20 -mx-1 mb-5 rounded-xl border border-brand-200 bg-white px-4 py-3 shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 text-sm text-slate-600" style={{ minWidth: '14rem' }}>{help}</p>
+        <div className="flex flex-wrap gap-2">
+          {beforeApproval && req.status !== 'UNDER_REVIEW' && <Button variant="secondary" loading={busy} onClick={startReview}>Start review</Button>}
+          {beforeApproval && <Button className="px-5" onClick={() => setDialog('approve')}>Approve</Button>}
+          {GENERATABLE.includes(req.status) && <Button className="px-5" onClick={() => document.getElementById('generate')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to Generate</Button>}
+          <Button variant="danger" onClick={() => setDialog('reject')}>Reject</Button>
+        </div>
       </div>
-      {dialog === 'approve' && <ApproveModal req={req} onClose={() => setDialog(null)} onDone={done} />}
-      {dialog === 'reject' && <RejectModal req={req} onClose={() => setDialog(null)} onDone={done} />}
-    </Card>
+    </div>
+    </>
   )
+}
+
+/** Previous / next request in the same work queue, so you can go through them without returning to the list. */
+function QueueNav({ req, base }: { req: LetterRequest; base: string }) {
+  const group = PRE_APPROVAL.includes(req.status) ? PRE_APPROVAL : GENERATABLE.includes(req.status) ? GENERATABLE : null
+  const list = useFetch<Page<LetterRequest>>(group ? `/api/letter-requests?statuses=${group.join(',')}&page_size=100` : null)
+  if (!group || !list.data) return null
+  const ids = list.data.items.map((r) => r.id)
+  const at = ids.indexOf(req.id)
+  const prev = at > 0 ? ids[at - 1] : undefined
+  // Once this request is approved it leaves the queue (at === -1); "next" then means the first one still waiting.
+  const next = at >= 0 ? ids[at + 1] : ids.find((i) => i !== req.id)
+  if (prev === undefined && next === undefined) return null
+  const btn = (id: number | undefined, label: string) => id === undefined
+    ? <Button variant="secondary" disabled>{label}</Button>
+    : <Link to={`${base}/requests/${id}`}><Button variant="secondary">{label}</Button></Link>
+  return <div className="flex items-center gap-2" aria-label="Move between requests">{btn(prev, '← Previous')}{btn(next, 'Next →')}</div>
 }
 
 export default function RequestDetailPage() {
@@ -132,6 +184,7 @@ export default function RequestDetailPage() {
   const nav = useNavigate()
   const [confirm, setConfirm] = useState<'cancel' | 'regen' | null>(null)
   const [editing, setEditing] = useState(false)
+  const [editingTerm, setEditingTerm] = useState(false)
   const isAdmin = user?.role === 'ADMIN'
 
   if (loading && !req) return <PageSkeleton />
@@ -147,7 +200,19 @@ export default function RequestDetailPage() {
   return (
     <>
       <PageHeader title={req.request_number} subtitle={`${req.letter_type} · ${req.employee_name} · Term ${req.term_number}`}
-        actions={<><HelpLink article="request-statuses" label="Statuses" /><StatusBadge status={req.status} /><Link to={`${base}/requests`}><Button variant="secondary">Back to requests</Button></Link></>} />
+        actions={<><HelpLink article="request-statuses" label="Statuses" /><StatusBadge status={req.status} />{isAdmin && <QueueNav req={req} base={base} />}{user?.role === 'CONSULTANCY'
+          ? <Link to={`${base}/employees/${req.employee_id}?tab=requests`}><Button variant="secondary">Back to {req.employee_name}</Button></Link>
+          : <Link to={`${base}/requests`}><Button variant="secondary">Back to requests</Button></Link>}</>} />
+
+      <StepBar status={req.status} />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {([['Employee', req.employee_name], ['Document', `${req.letter_type} · Term ${req.term_number}`], ['Company', req.assigned_company_name ?? term?.company_name ?? '—'], ['Submitted', fmtDate(req.requested_at)]] as const).map(([k, v]) => (
+          <div key={k} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-card"><p className="text-xs font-medium text-slate-500">{k}</p><p className="mt-0.5 truncate text-sm font-semibold text-slate-900" title={v}>{v}</p></div>
+        ))}
+      </div>
+
+      {isAdmin && OPEN.includes(req.status) && <ActionBar req={req} onChanged={refresh} />}
 
       {req.status === 'REJECTED' && (
         <div role="alert" className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
@@ -167,13 +232,13 @@ export default function RequestDetailPage() {
               <DetailRow label="Company">{req.assigned_company_name ?? term?.company_name ?? '—'}</DetailRow>
               <DetailRow label="Template">{req.assigned_template_name ?? '—'}</DetailRow>
               {req.admin_notes && req.status !== 'REJECTED' && <DetailRow label="Admin notes">{req.admin_notes}</DetailRow>}
-              {req.batch_id && <DetailRow label="Batch"><span className="font-mono text-xs">{req.batch_id.slice(0, 8)}</span></DetailRow>}
+              {req.batch_id && <DetailRow label="Batch">{/^PAYMENT-\d+$/.test(req.batch_id) ? 'Raised with a registration payment' : /^TERM-\d+-PLAN$/.test(req.batch_id) ? 'Raised by a plan change' : <span className="font-mono text-xs">{req.batch_id.slice(0, 8)}</span>}</DetailRow>}
             </dl>
             {isAdmin && OPEN.includes(req.status) && <div className="mt-4"><Button variant="secondary" onClick={() => setEditing(true)}>Edit request</Button></div>}
           </Card>
 
           {isAdmin && term && (
-            <Card title={`Term ${term.term_number} — from records`}>
+            <Card title={`Term ${term.term_number} — from records`} actions={<Button variant="ghost" onClick={() => setEditingTerm(true)}>Edit term</Button>}>
               <dl className="divide-y divide-slate-100">
                 <DetailRow label="Company">{term.company_name ?? '—'}</DetailRow>
                 <DetailRow label="Employee ID">{term.employee_code ?? emp.data?.employee_code ?? '—'}</DetailRow>
@@ -181,6 +246,7 @@ export default function RequestDetailPage() {
                 <DetailRow label="Joining date">{fmtDate(term.joining_date)}</DetailRow>
                 <DetailRow label="Leaving date">{term.leaving_date ? fmtDate(term.leaving_date) : 'Present'}</DetailRow>
                 <DetailRow label="Salary">{term.salary ?? '—'}</DetailRow>
+                <DetailRow label="Plan"><span className="inline-flex flex-wrap items-center gap-1.5">{term.plan_code ? planName(term.plan_code) : '—'} <StatusBadge status={term.payment_status} /></span></DetailRow>
               </dl>
             </Card>
           )}
@@ -206,11 +272,11 @@ export default function RequestDetailPage() {
             )}
           </Card>
 
-          {isAdmin && GENERATABLE.includes(req.status) && <GenerationPanel req={req} onGenerated={(ls) => { if (ls[0]) nav(`${base}/letters/${ls[0].id}`); else refresh() }} />}
+          {isAdmin && GENERATABLE.includes(req.status) && <div id="generate" className="scroll-mt-40"><GenerationPanel req={req} onGenerated={(ls) => { if (ls[0]) nav(`${base}/letters/${ls[0].id}`); else refresh() }} /></div>}
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-24">
-          {isAdmin && OPEN.includes(req.status) ? <ReviewPanel req={req} onChanged={refresh} /> : (
+          {isAdmin && OPEN.includes(req.status) ? null : (
             <Card title="Status">
               <div className="flex items-center justify-between"><span className="text-sm text-slate-500">Current status</span><StatusBadge status={req.status} /></div>
               {(canCancel || (!isAdmin && req.status === 'GENERATED')) && (
@@ -227,6 +293,7 @@ export default function RequestDetailPage() {
         </div>
       </div>
 
+      {editingTerm && term && <TermModal employeeId={req.employee_id} term={term} onClose={() => setEditingTerm(false)} onSaved={() => { setEditingTerm(false); emp.reload(); refresh() }} />}
       {editing && emp.data && <EditRequestModal req={req} terms={emp.data.terms ?? []} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />}
       {confirm === 'cancel' && <ConfirmDialog danger title="Cancel request" message="This request will be cancelled and cannot be reopened." onConfirm={() => act(`/api/letter-requests/${req.id}/cancel`, 'Request cancelled')} onCancel={() => setConfirm(null)} />}
       {confirm === 'regen' && <ConfirmDialog title="Request regeneration" message="The administrator will be asked to regenerate this document." onConfirm={() => act(`/api/letter-requests/${req.id}/request-regeneration`, 'Regeneration requested')} onCancel={() => setConfirm(null)} />}

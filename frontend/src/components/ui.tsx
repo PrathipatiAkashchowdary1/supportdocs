@@ -16,7 +16,7 @@ export function Button({ variant = 'primary', loading, className, children, disa
     <button
       {...rest}
       disabled={disabled || loading}
-      className={cx('inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60', styles[variant], className)}
+      className={cx('inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors sm:min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60', styles[variant], className)}
     >
       {loading && <Spinner small />}
       {children}
@@ -138,6 +138,9 @@ const badge: Record<string, string> = {
   CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
   SUPERSEDED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
   INACTIVE: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+  UNPAID: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/20',
+  EXEMPT: 'bg-slate-50 text-slate-500 ring-slate-400/20',
   REGENERATION_REQUESTED: 'bg-violet-50 text-violet-700 ring-violet-600/20',
 }
 export function StatusBadge({ status }: { status: string }) {
@@ -146,11 +149,11 @@ export function StatusBadge({ status }: { status: string }) {
 
 export interface Column<T> { header: string; render: (row: T) => ReactNode; className?: string }
 
-export function DataTable<T extends { id: number }>({ columns, rows, loading, error, empty = 'Nothing to show yet.', onRetry }:
-  { columns: Column<T>[]; rows: T[] | undefined; loading?: boolean; error?: string | null; empty?: string; onRetry?: () => void }) {
+export function DataTable<T extends { id: number }>({ columns, rows, loading, error, empty = 'Nothing to show yet.', emptyHint, onRetry }:
+  { columns: Column<T>[]; rows: T[] | undefined; loading?: boolean; error?: string | null; empty?: string; emptyHint?: string; onRetry?: () => void }) {
   if (error) return <ErrorState message={error} onRetry={onRetry} />
   if (loading && !rows) return <TableSkeleton cols={columns.length} />
-  if (!rows || rows.length === 0) return <EmptyState message={empty} />
+  if (!rows || rows.length === 0) return <EmptyState message={empty} hint={emptyHint} />
   return (
     <div className={cx('overflow-x-auto', loading && 'opacity-60')}>
       <table className="min-w-full text-left text-sm">
@@ -169,10 +172,11 @@ export function DataTable<T extends { id: number }>({ columns, rows, loading, er
   )
 }
 
-export function EmptyState({ message, action }: { message: string; action?: ReactNode }) {
+export function EmptyState({ message, hint, action }: { message: string; hint?: string; action?: ReactNode }) {
   return (
     <div className="rounded-lg border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">
-      <p>{message}</p>
+      <p className="font-medium text-slate-600">{message}</p>
+      {hint && <p className="mx-auto mt-1 max-w-sm">{hint}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   )
@@ -210,9 +214,9 @@ export function Tabs({ tabs, active, onChange }: { tabs: { id: string; label: st
     <div role="tablist" className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">
       {tabs.map((t) => (
         <button key={t.id} role="tab" type="button" aria-selected={active === t.id} onClick={() => onChange(t.id)}
-          className={cx('-mb-px whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors',
+          className={cx('-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-[15px] font-semibold transition-colors',
             active === t.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800')}>
-          {t.label}{t.count !== undefined && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{t.count}</span>}
+          {t.label}{t.count !== undefined && <span className={cx('ml-2 rounded-full px-2 py-0.5 text-xs font-semibold', active === t.id ? 'bg-brand-100 text-brand-800' : 'bg-slate-100 text-slate-600')}>{t.count}</span>}
         </button>
       ))}
     </div>
@@ -259,8 +263,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-      {message} {onRetry && <button className="ml-2 font-medium underline" onClick={onRetry}>Retry</button>}
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+      <span>{message}</span>
+      {onRetry && <button type="button" className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 font-medium text-rose-700 hover:bg-rose-100" onClick={onRetry}>Try again</button>}
     </div>
   )
 }

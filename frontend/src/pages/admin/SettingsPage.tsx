@@ -179,6 +179,24 @@ function RequestsSection({ payload, onSave }: { payload: SettingsPayload; onSave
   )
 }
 
+/* ------------------------------------------------------------------ payments */
+const UPI_KEYS = ['payments.upi_id', 'payments.payee_name']
+
+function PaymentsSection({ payload, onSave }: { payload: SettingsPayload; onSave: Save }) {
+  const d = useDraft(payload, UPI_KEYS, onSave)
+  return (
+    <Section title="Registration payments (UPI)" description="Consultancies and employees pay the plan amount to this UPI ID. The QR code they scan is made from it, with the amount filled in. Leave empty to turn payments off."
+      keys={UPI_KEYS} payload={payload} dirty={d.dirty} saving={d.saving} onSave={d.save} onReset={d.reset}>
+      <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+        <TextField label="UPI ID" placeholder="name@okaxis" value={String(d.draft['payments.upi_id'] ?? '')} onChange={(e) => d.set('payments.upi_id', e.target.value)}
+          error={d.errors['payments.upi_id']} hint="The UPI ID that receives the money" />
+        <TextField label="Payee name" placeholder="Support Docs" value={String(d.draft['payments.payee_name'] ?? '')} onChange={(e) => d.set('payments.payee_name', e.target.value)}
+          error={d.errors['payments.payee_name']} hint="Shown in the payer's UPI app" />
+      </div>
+    </Section>
+  )
+}
+
 /* ------------------------------------------------------------------ payslips */
 const PAY_KEYS = ['payslips.holidays']
 
@@ -299,6 +317,7 @@ const TABS = [
   { id: 'documents', label: 'Documents' },
   { id: 'requests', label: 'Requests & notifications' },
   { id: 'payslips', label: 'Payslips' },
+  { id: 'payments', label: 'Payments (UPI)' },
   { id: 'system', label: 'System' },
 ]
 
@@ -329,6 +348,7 @@ export default function SettingsPage() {
         {tab === 'documents' && <DocumentsSection key={stamp(DOC_KEYS)} payload={data} onSave={onSave} />}
         {tab === 'requests' && <RequestsSection key={stamp(REQ_KEYS)} payload={data} onSave={onSave} />}
         {tab === 'payslips' && <PayslipsSection key={stamp(PAY_KEYS)} payload={data} onSave={onSave} />}
+        {tab === 'payments' && <PaymentsSection key={stamp(UPI_KEYS)} payload={data} onSave={onSave} />}
       </div>
       {tab === 'system' && <div className="max-w-5xl"><SystemSection /></div>}
     </>

@@ -11,13 +11,14 @@ Rules that apply to all events:
 ``link`` values are relative to the recipient's portal (``/admin``, ``/consultancy`` or ``/user``).
 """
 from collections.abc import Iterable
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
 from app.models import Consultancy, Employee, Letter, LetterRequest, Role, User
 from app.services.workflow import notify, notify_admins
 
-REQUEST, DOCUMENT, EMPLOYEE = "request", "document", "employee"
+REQUEST, DOCUMENT, EMPLOYEE, PAYMENT = "request", "document", "employee", "payment"
 
 _FIELD_LABELS = {
     "contact_name": "contact name", "contact_phone": "contact phone", "contact_email": "contact email",
@@ -195,3 +196,46 @@ def term_updated(db: Session, emp: Employee, actor: User, term_number: int, fiel
                      "success" if assigned else "info")
     else:
         _tell_admins_if_not_admin(db, emp, actor, "Employment term updated", msg)
+
+
+# ------------------------------------------------------------------ registration payments
+# Payment notifications open Payment history (``payments``) in every portal and are never merged with other notices.
+def _docs(n: int) -> str:
+    return f"{n} document request{'s' if n != 1 else ''}"
+
+
+def _inr(amount: object) -> str:
+    return f"₹{amount:,.0f}" if isinstance(amount, int | float | Decimal) else f"₹{amount}"
+
+
+def _tell_payment_owners(db: Session, emp: Employee, actor: User, title: str, message: str, kind: str) -> None:
+    for uid in _owner_user_ids(emp):
+        if uid != actor.id:
+            notify(db, uid, title, message, kind, "payments", PAYMENT)
+
+
+def payment_submitted(db: Session, emp: Employee, actor: User, plan_label: str, utr: str | None, amount: object,
+                      requested: int) -> None:
+    """A consultancy or user submitted a UTR: the admins verify it; the payer gets a receipt."""
+    if actor.role == Role.ADMIN:
+        return
+    notify_admins(db, "Payment to verify", f"{emp.full_name}: {_inr(amount)} for {plan_label}, UTR {utr}. "
+                  f"{_docs(requested)} came with it.", "warning", "payments", PAYMENT, exclude=actor.id)
+    notify(db, actor.id, "Payment submitted", f"{emp.full_name}: {_inr(amount)} for {plan_label}, UTR {utr}. "
+           f"{_docs(requested)} went to the administrator, who verifies the payment first.", "info", "payments", PAYMENT)
+
+
+def payment_reviewed(db: Session, emp: Employee, admin: User, approved: bool, plan_label: str, note: str | None,
+                     amount: object, cancelled: int = 0, recorded: bool = False) -> None:
+    """Tell the employee's owner the outcome (also when an administrator records a payment for them)."""
+    if approved:
+        what = "recorded by the administrator" if recorded else "verified"
+        _tell_payment_owners(db, emp, admin, "Payment recorded" if recorded else "Payment verified",
+                             f"{emp.full_name}: {_inr(amount)} for {plan_label} was {what}. The plan is active and its "
+                             "documents are with the administrator.", "success")
+    else:
+        reason = f" Reason: {note}." if note else ""
+        withdrawn = f" {_docs(cancelled)} sent with it {'were' if cancelled != 1 else 'was'} withdrawn." if cancelled else ""
+        _tell_payment_owners(db, emp, admin, "Payment not verified",
+                             f"{emp.full_name}: {_inr(amount)} for {plan_label} could not be verified.{reason}{withdrawn} "
+                             "Pay again from the employee’s Plans & payments.", "error")

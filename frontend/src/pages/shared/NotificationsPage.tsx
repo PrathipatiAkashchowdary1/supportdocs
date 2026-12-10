@@ -43,7 +43,7 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <PageHeader title="Notifications" subtitle="Everything that happened to your requests, documents and employees"
+      <PageHeader title="Notifications" subtitle="Everything that happened to your payments, requests, documents and employees"
         actions={<Button variant="secondary" disabled={unread.count === 0} onClick={markAll}>Mark all as read</Button>} />
       <Tabs active={tab} onChange={setTab} tabs={tabs} />
       <Card>

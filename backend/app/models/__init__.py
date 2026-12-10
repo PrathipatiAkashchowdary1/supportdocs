@@ -4,7 +4,10 @@ from app.models.models import (
     Company,
     Consultancy,
     Employee,
+    EmployeePayment,
+    EmployeePaymentItem,
     EmployeeTerm,
+    Inquiry,
     Letter,
     LetterRequest,
     LetterStatus,
@@ -17,11 +20,13 @@ from app.models.models import (
     RequestStatus,
     RequestStatusHistory,
     Role,
+    SiteContent,
     User,
 )
 
 __all__ = [
-    "AppSetting", "AuditLog", "Company", "Consultancy", "Employee", "EmployeeTerm", "Letter", "LetterRequest",
+    "AppSetting", "AuditLog", "Company", "Consultancy", "Employee", "EmployeePayment", "EmployeePaymentItem", "EmployeeTerm",
+    "Inquiry", "Letter", "LetterRequest",
     "LetterStatus", "LetterTemplate", "NumberSequence", "Notification",
-    "RequestStatusHistory", "OwnerType", "PdfJob", "ReportPreset", "RequestStatus", "Role", "User",
+    "RequestStatusHistory", "OwnerType", "PdfJob", "ReportPreset", "RequestStatus", "Role", "SiteContent", "User",
 ]

@@ -38,8 +38,8 @@ def test_requires_sign_in(client):
 
 def test_each_role_gets_its_own_checklist(client, admin, cons_a, user_a):
     assert [i["id"] for i in get(client, admin)["checklist"]] == ["companies", "templates", "accounts", "settings", "review", "document"]
-    assert [i["id"] for i in get(client, cons_a)["checklist"]] == ["contact", "employee", "term", "assigned", "request", "document"]
-    assert [i["id"] for i in get(client, user_a)["checklist"]] == ["profile", "term", "assigned", "request", "document"]
+    assert [i["id"] for i in get(client, cons_a)["checklist"]] == ["contact", "register", "pay", "verified", "document"]
+    assert [i["id"] for i in get(client, user_a)["checklist"]] == ["register", "pay", "verified", "document", "profile"]
     first = get(client, user_a)["checklist"][0]
     assert set(first) == {"id", "title", "description", "done", "link", "cta", "optional", "waiting"}
 
@@ -61,43 +61,52 @@ def test_tour_and_checklist_flags_are_per_person_and_reversible(client, admin, c
 
 
 # ------------------------------------------------------------------ employee
+def _submit_payment(client, admin, who, eid, utr):
+    """Submit a UTR (the plan's documents are requested with it) and return the payment the admin now has to verify."""
+    assert client.post(f"/api/employees/{eid}/payments", headers=who, json={"utr_number": utr}).status_code == 201
+    pid = client.get("/api/payments?status=PENDING", headers=admin).json()["items"][0]["id"]
+    return pid
+
+
 def test_employee_checklist_completes_from_real_data(client, admin, user_a, company, template, monkeypatch):
     fake_pdf(monkeypatch)
     s = get(client, user_a)
-    assert s["progress"] == {"done": 0, "total": 5} and not any(i["done"] for i in s["checklist"])
-    assigned = next(i for i in s["checklist"] if i["id"] == "assigned")
-    assert assigned["waiting"] is True and assigned["link"] is None  # only an admin can do this one
+    assert s["progress"] == {"done": 0, "total": 4} and not any(i["done"] for i in s["checklist"])
+    verified = next(i for i in s["checklist"] if i["id"] == "verified")
+    assert verified["waiting"] is True and verified["link"] is None  # only an admin can do this one
 
-    eid = client.post("/api/employees", headers=user_a, json={"full_name": "Meera Nair", "email": "m@example.com"}).json()["id"]
-    assert done(client, user_a)["profile"] is False  # created, but the essentials are not all there
-    client.patch(f"/api/employees/{eid}", headers=user_a, json={"phone": "123", "gender": "Female", "date_of_birth": "1997-06-12", "address": "Pune"})
-    assert done(client, user_a)["profile"] is True
+    eid = client.post("/api/employees", headers=user_a, json={"full_name": "Meera Nair", "destination_country": "Canada"}).json()["id"]
+    assert done(client, user_a)["register"] is True and done(client, user_a)["pay"] is False
+    tid = client.post(f"/api/employees/{eid}/terms", headers=user_a, json={"designation": "QA", "plan_code": "PLAN_2"}).json()["id"]
+    assert done(client, user_a)["pay"] is False  # a plan alone is not a payment
 
-    tid = client.post(f"/api/employees/{eid}/terms", headers=user_a, json={"designation": "QA"}).json()["id"]
-    assert done(client, user_a)["term"] is False  # no joining date yet
-    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=user_a, json={"joining_date": "2024-03-01", "leaving_date": "2025-02-28"})
-    assert done(client, user_a)["term"] is True and done(client, user_a)["assigned"] is False
+    pid = _submit_payment(client, admin, user_a, eid, "616161616161")
+    assert done(client, user_a)["pay"] is True and done(client, user_a)["verified"] is False
+    client.post(f"/api/payments/{pid}/approve", headers=admin, json={})
+    assert done(client, user_a)["verified"] is True and done(client, user_a)["document"] is False
 
-    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"company_id": company["id"], "employee_code": "E1"})
-    assert done(client, user_a)["assigned"] is True
-
-    r = client.post("/api/letter-requests", headers=user_a, json={"employee_id": eid, "employee_term_id": tid, "letter_type": "Experience Letter"})
-    assert done(client, user_a)["request"] is True and done(client, user_a)["document"] is False
-    approve_and_generate(client, admin, r.json()["id"])
+    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"company_id": company["id"], "employee_code": "E1",
+                                                                          "joining_date": "2024-03-01", "leaving_date": "2025-02-28"})
+    rid = client.get(f"/api/letter-requests?employee_id={eid}", headers=admin).json()["items"][0]["id"]
+    approve_and_generate(client, admin, rid)
     s = get(client, user_a)
-    assert done(client, user_a)["document"] is True and s["progress"] == {"done": 5, "total": 5}
+    assert done(client, user_a)["document"] is True and s["progress"] == {"done": 4, "total": 4}
+    # the profile details are optional and do not count towards progress
+    assert done(client, user_a)["profile"] is False
+    client.patch(f"/api/employees/{eid}", headers=user_a, json={"email": "m@example.com", "phone": "123", "gender": "Female",
+                                                              "date_of_birth": "1997-06-12", "address": "Pune"})
+    assert done(client, user_a)["profile"] is True
 
 
 def test_one_employees_data_never_counts_for_another(client, admin, user_a, user_b):
-    client.post("/api/employees", headers=user_b, json={"full_name": "Other", "email": "o@example.com", "phone": "1", "gender": "Male",
-                                                         "date_of_birth": "1990-01-01", "address": "x"})
-    assert done(client, user_b)["profile"] is True and done(client, user_a)["profile"] is False
+    client.post("/api/employees", headers=user_b, json={"full_name": "Other"})
+    assert done(client, user_b)["register"] is True and done(client, user_a)["register"] is False
 
 
 # ------------------------------------------------------------------ consultancy
 def test_consultancy_checklist_completes_from_real_data(client, admin, cons_a, cons_b, company, template, monkeypatch):
     fake_pdf(monkeypatch)
-    assert get(client, cons_a)["progress"] == {"done": 0, "total": 6}
+    assert get(client, cons_a)["progress"] == {"done": 0, "total": 5}
 
     client.patch("/api/consultancies/me", headers=cons_a, json={"contact_name": "Ravi", "contact_email": "r@example.com"})
     assert done(client, cons_a)["contact"] is False  # phone still missing
@@ -106,21 +115,24 @@ def test_consultancy_checklist_completes_from_real_data(client, admin, cons_a, c
 
     # another consultancy doing the same things does not complete these for us
     other = client.post("/api/employees", headers=cons_b, json={"full_name": "Theirs"}).json()["id"]
-    client.post(f"/api/employees/{other}/terms", headers=cons_b, json={"designation": "Dev"})
-    assert done(client, cons_a)["employee"] is False and done(client, cons_a)["term"] is False
+    otid = client.post(f"/api/employees/{other}/terms", headers=cons_b, json={"designation": "Dev", "plan_code": "PLAN_1"}).json()["id"]
+    client.post(f"/api/employees/{other}/payments", headers=cons_b, json={"utr_number": "626262626262"})
+    assert done(client, cons_a)["register"] is False and done(client, cons_a)["pay"] is False and otid
 
     eid = client.post("/api/employees", headers=cons_a, json={"full_name": "Asha Rao"}).json()["id"]
-    assert done(client, cons_a)["employee"] is True and done(client, cons_a)["term"] is False
-    tid = client.post(f"/api/employees/{eid}/terms", headers=cons_a,
-                      json={"designation": "Dev", "joining_date": "2024-01-01", "leaving_date": "2025-01-01"}).json()["id"]
-    assert done(client, cons_a)["term"] is True and done(client, cons_a)["assigned"] is False
-    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"company_id": company["id"], "employee_code": "E1"})
-    assert done(client, cons_a)["assigned"] is True
+    assert done(client, cons_a)["register"] is True and done(client, cons_a)["pay"] is False
+    tid = client.post(f"/api/employees/{eid}/terms", headers=cons_a, json={"designation": "Dev", "plan_code": "PLAN_2"}).json()["id"]
+    assert client.post(f"/api/employees/{eid}/payments", headers=cons_a, json={"utr_number": "636363636363"}).status_code == 201
+    assert done(client, cons_a)["pay"] is True and done(client, cons_a)["verified"] is False
+    pid = next(p["id"] for p in client.get("/api/payments?status=PENDING", headers=cons_a).json()["items"])
+    client.post(f"/api/payments/{pid}/approve", headers=admin, json={})
+    assert done(client, cons_a)["verified"] is True and done(client, cons_b)["verified"] is False
 
-    r = client.post("/api/letter-requests", headers=cons_a, json={"employee_id": eid, "employee_term_id": tid, "letter_type": "Experience Letter"})
-    assert done(client, cons_a)["request"] is True and done(client, cons_b)["request"] is False
-    approve_and_generate(client, admin, r.json()["id"])
-    assert done(client, cons_a)["document"] is True and get(client, cons_a)["progress"] == {"done": 6, "total": 6}
+    client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"company_id": company["id"], "employee_code": "E1",
+                                                                          "joining_date": "2024-01-01", "leaving_date": "2025-01-01"})
+    rid = client.get(f"/api/letter-requests?employee_id={eid}", headers=admin).json()["items"][0]["id"]
+    approve_and_generate(client, admin, rid)
+    assert done(client, cons_a)["document"] is True and get(client, cons_a)["progress"] == {"done": 5, "total": 5}
 
 
 # ------------------------------------------------------------------ admin

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
 from app.database.session import get_db
@@ -16,7 +16,7 @@ from app.schemas.schemas import (
     TermOut,
     TermPatch,
 )
-from app.services import audit, events
+from app.services import audit, employee_ids, events, plan_requests, plans
 from app.services.access import consultancy_id_for, get_employee_or_404, scoped_employees
 from app.services.pagination import PageParams, paginate
 
@@ -46,15 +46,18 @@ def _snapshot(obj: object, keys: list[str]) -> dict:
 
 @router.get("")
 def list_employees(
-    q: str | None = None, status: str | None = None, consultancy_id: int | None = None,
+    q: str | None = None, status: str | None = None, consultancy_id: int | None = None, payment_status: str | None = None,
     company_id: int | None = None, page: PageParams = Depends(),
     db: Session = Depends(get_db), user: User = Depends(current_user),
 ) -> dict:
-    stmt = scoped_employees(db, user).order_by(Employee.id.desc())
+    stmt = scoped_employees(db, user).options(selectinload(Employee.terms)).order_by(Employee.id.desc())
     if q:
         stmt = stmt.where(or_(Employee.full_name.ilike(f"%{q}%"), Employee.employee_code.ilike(f"%{q}%")))
     if status:
         stmt = stmt.where(Employee.employment_status == status)
+    if payment_status:
+        paid = select(EmployeeTerm.employee_id).where(EmployeeTerm.payment_status == payment_status)
+        stmt = stmt.where(Employee.id.in_(paid))
     if consultancy_id is not None and user.role == Role.ADMIN:
         stmt = stmt.where(Employee.consultancy_id == consultancy_id)
     if company_id is not None:
@@ -138,6 +141,20 @@ def _check_term(db: Session, data: dict) -> None:
             raise AppError(422, "INVALID_COMPANY", "Select an active company.")
 
 
+def _check_plan(user: User, changes: dict, term: EmployeeTerm | None = None) -> None:
+    """A term's plan must be a listed plan. Once its payment is waiting or verified, only an administrator may change it."""
+    if "plan_code" not in changes:
+        return
+    code = changes["plan_code"] or None
+    changes["plan_code"] = code
+    if code is not None and plans.get(code) is None:
+        raise AppError(422, "INVALID_PLAN", "Choose one of the listed plans.",
+                       [{"field": "plan_code", "message": "Choose one of the listed plans."}])
+    if (term is not None and code != term.plan_code and user.role != Role.ADMIN
+            and term.payment_status in (plans.PENDING, plans.APPROVED, plans.EXEMPT)):
+        raise AppError(409, "PLAN_LOCKED", "This term's plan is already paid for. Contact the administrator to change it.")
+
+
 def _check_dates(joining, leaving) -> None:  # type: ignore[no-untyped-def]
     if joining and leaving and leaving < joining:
         raise AppError(422, "INVALID_DATES", "Leaving date cannot be before joining date.")
@@ -158,6 +175,7 @@ def create_term(
     data = body.model_dump()
     _enforce_locked(user, data, LOCKED_TERM_FIELDS)
     _check_term(db, data)
+    _check_plan(user, data)
     _check_dates(body.joining_date, body.leaving_date)
     if data["term_number"] is None:
         data["term_number"] = (
@@ -172,9 +190,20 @@ def create_term(
         raise AppError(409, "TERM_EXISTS", f"Term {data['term_number']} already exists for this employee.") from exc
     audit.log(db, request, user, "TERM_CREATED", "employee_term", term.id, new={**data, "employee_id": emp.id})
     events.term_created(db, emp, user, term.term_number)
+    _auto_employee_id(db, request, user, emp, term)
     db.commit()
     db.refresh(term)
     return TermOut.model_validate(term).model_dump(mode="json")
+
+
+def _auto_employee_id(db: Session, request: Request, user: User, emp: Employee, term: EmployeeTerm) -> None:
+    """A term with a company but no Employee ID gets one (consultancies and users never enter it)."""
+    if term.company_id is None:
+        return
+    code = employee_ids.ensure(db, emp, term, db.get(Company, term.company_id))
+    if code:
+        audit.log(db, request, user, "EMPLOYEE_ID_ASSIGNED", "employee_term", term.id,
+                  new={"employee_id": emp.id, "term": term.term_number, "employee_code": code, "automatic": True})
 
 
 @router.patch("/{employee_id}/terms/{term_id}")
@@ -189,12 +218,22 @@ def update_term(
     changes = body.model_dump(exclude_unset=True)
     _enforce_locked(user, changes, LOCKED_TERM_FIELDS, term)
     _check_term(db, changes)
+    _check_plan(user, changes, term)
     _check_dates(changes.get("joining_date", term.joining_date), changes.get("leaving_date", term.leaving_date))
     old = _snapshot(term, list(changes))
     for k, v in changes.items():
         setattr(term, k, v)
     audit.log(db, request, user, "TERM_UPDATED", "employee_term", term.id, old=old, new=changes)
     events.term_updated(db, emp, user, term.term_number, [k for k in changes if changes[k] != old[k]])
+    if "company_id" in changes:  # only when a company is set, so an admin who clears the ID on purpose is not overridden
+        _auto_employee_id(db, request, user, emp, term)
+    requested = 0
+    if term.payment_status == plans.APPROVED and term.plan_code and "plan_code" in changes and old["plan_code"] != term.plan_code:
+        # An administrator moved a paid term to another plan: request the documents the new plan adds.
+        db.flush()
+        requested = plan_requests.raise_for_term(
+            db, request, user, emp, term, term.plan_code, f"TERM-{term.id}-PLAN",
+            f"Requested automatically: term {term.term_number} moved to {plans.label(term.plan_code)}")
     db.commit()
     db.refresh(term)
-    return TermOut.model_validate(term).model_dump(mode="json")
+    return {**TermOut.model_validate(term).model_dump(mode="json"), "requests_created": requested}

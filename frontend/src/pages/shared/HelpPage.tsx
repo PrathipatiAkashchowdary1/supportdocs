@@ -9,8 +9,8 @@ import type { Role } from '../../types'
 
 const ROLE_WORD: Record<Role, string> = { ADMIN: 'administrators', CONSULTANCY: 'consultancies', USER: 'employees' }
 const HOME_PICKS: Record<Role, string[]> = {
-  USER: ['getting-started', 'request-documents', 'request-statuses', 'documents'],
-  CONSULTANCY: ['getting-started', 'request-documents', 'missing-information', 'request-statuses'],
+  USER: ['getting-started', 'register-employee', 'plans-payments', 'payment-history'],
+  CONSULTANCY: ['getting-started', 'register-employee', 'plans-payments', 'employees-terms'],
   ADMIN: ['getting-started', 'templates', 'review-requests', 'generate-documents'],
 }
 

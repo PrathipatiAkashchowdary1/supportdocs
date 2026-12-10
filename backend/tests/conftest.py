@@ -34,6 +34,16 @@ def fresh_db():
     app_settings.invalidate()
 
 
+@pytest.fixture(autouse=True)
+def _plans_exempt_unless_marked(request, monkeypatch):
+    """Tests written before registration plans existed request letters for employees that never paid. They keep the old
+    behaviour (no plan limits); tests marked ``plans`` exercise the real payment / plan checks."""
+    if request.node.get_closest_marker("plans") is None:
+        from app.routers import requests as requests_router
+
+        monkeypatch.setattr(requests_router.plans, "check_request", lambda *a, **k: None)
+
+
 @pytest.fixture
 def db():
     with session_factory()() as s:

@@ -64,10 +64,10 @@ export default function ConsultancyProfilePage() {
   if (loading && !data) return <PageSkeleton />
   if (error || !data) return <ErrorState message={error ?? 'Could not load your profile'} onRetry={reload} />
 
-  const usage: { label: string; value: number; to: string }[] = [
+  const usage: { label: string; value: number; to?: string }[] = [
     { label: 'Employees', value: data.employees, to: `${base}/employees` },
-    { label: 'Open requests', value: data.open_requests, to: `${base}/requests` },
-    { label: 'Documents ready', value: data.documents, to: `${base}/letters` },
+    { label: 'Open requests', value: data.open_requests },
+    { label: 'Documents ready', value: data.documents },
   ]
 
   return (
@@ -98,10 +98,17 @@ export default function ConsultancyProfilePage() {
             <ul className="divide-y divide-slate-100">
               {usage.map((u) => (
                 <li key={u.label}>
-                  <Link to={u.to} className="-mx-2 flex items-center justify-between rounded-lg px-2 py-2.5 text-sm hover:bg-slate-50">
-                    <span className="text-slate-600">{u.label}</span>
-                    <span className="font-semibold tabular-nums text-slate-900">{u.value}</span>
-                  </Link>
+                  {u.to ? (
+                    <Link to={u.to} className="-mx-2 flex items-center justify-between rounded-lg px-2 py-2.5 text-sm hover:bg-slate-50">
+                      <span className="text-slate-600">{u.label}</span>
+                      <span className="font-semibold tabular-nums text-slate-900">{u.value}</span>
+                    </Link>
+                  ) : (
+                    <div className="flex items-center justify-between py-2.5 text-sm">
+                      <span className="text-slate-600">{u.label}</span>
+                      <span className="font-semibold tabular-nums text-slate-900">{u.value}</span>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

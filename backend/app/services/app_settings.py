@@ -6,11 +6,13 @@ Only behavior that genuinely varies between organizations lives here, and every 
 * ``payslips.holidays`` public holidays excluded from "days worked"
 * ``requests.block_incomplete``  refuse requests whose employee/term data is still incomplete
 * ``notifications.coalesce_minutes``  how long repeated edits are folded into one notification
+* ``payments.upi_id`` / ``payments.payee_name``  where registration payments are paid (drawn as a UPI QR code)
 
 Values are stored as JSON rows in ``app_settings``; anything not stored uses the default below. Reads go through
 ``current()``, a small per-process cache (refreshed after every save and at most ``TTL`` seconds old otherwise), so document
 generation does not hit the database for settings on every call. If the table is missing (migration not yet run) the defaults apply.
 """
+import re
 import time
 from dataclasses import dataclass
 from datetime import date
@@ -39,6 +41,8 @@ DEFAULTS: dict[str, Any] = {
     "payslips.holidays": ["01-26", "08-15", "10-02"],  # India: Republic Day, Independence Day, Gandhi Jayanti
     "requests.block_incomplete": False,
     "notifications.coalesce_minutes": 10,
+    "payments.upi_id": "",
+    "payments.payee_name": "",
 }
 
 MAX_HOLIDAYS = 60
@@ -87,6 +91,24 @@ def _minutes(v: Any) -> int:
     return v
 
 
+_UPI_ID = re.compile(r"^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.]{1,64}$")
+
+
+def _upi_id(v: Any) -> str:
+    if not isinstance(v, str):
+        raise ValueError("Enter a UPI ID such as name@okaxis.")
+    v = v.strip()
+    if v and not _UPI_ID.match(v):
+        raise ValueError("Enter a UPI ID such as name@okaxis.")
+    return v
+
+
+def _payee_name(v: Any) -> str:
+    if not isinstance(v, str) or len(v.strip()) > 60:
+        raise ValueError("Enter a name of at most 60 characters.")
+    return v.strip()
+
+
 def _date_format(v: Any) -> str:
     if v not in DATE_FORMATS:
         raise ValueError("Choose one of the offered formats.")
@@ -102,6 +124,8 @@ VALIDATORS = {
     "payslips.holidays": _holidays,
     "requests.block_incomplete": _bool,
     "notifications.coalesce_minutes": _minutes,
+    "payments.upi_id": _upi_id,
+    "payments.payee_name": _payee_name,
 }
 assert set(VALIDATORS) == set(DEFAULTS)
 
@@ -151,6 +175,8 @@ class AppConfig:
     holidays: tuple[tuple[int, int], ...]  # (month, day)
     block_incomplete: bool
     coalesce_minutes: int
+    upi_id: str = ""
+    payee_name: str = ""
 
 
 def to_config(values: dict[str, Any]) -> AppConfig:
@@ -163,6 +189,8 @@ def to_config(values: dict[str, Any]) -> AppConfig:
         holidays=tuple((int(h[:2]), int(h[3:])) for h in values["payslips.holidays"]),
         block_incomplete=bool(values["requests.block_incomplete"]),
         coalesce_minutes=int(values["notifications.coalesce_minutes"]),
+        upi_id=str(values["payments.upi_id"]),
+        payee_name=str(values["payments.payee_name"]),
     )
 
 

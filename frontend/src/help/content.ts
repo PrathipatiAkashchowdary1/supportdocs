@@ -12,11 +12,11 @@ export type Block =
   | { t: 'table'; head: string[]; rows: string[][]; roles?: Role[] }
   | { t: 'link'; to: string; label: string; roles?: Role[] }
 
-export type Category = 'start' | 'requests' | 'documents' | 'admin' | 'account'
+export type Category = 'start' | 'payments' | 'requests' | 'documents' | 'admin' | 'account'
 export const CATEGORY_LABEL: Record<Category, string> = {
-  start: 'Getting started', requests: 'Requests', documents: 'Documents', admin: 'Administration', account: 'Account',
+  start: 'Getting started', payments: 'Plans & payments', requests: 'Requests', documents: 'Documents', admin: 'Administration', account: 'Account',
 }
-export const CATEGORY_ORDER: Category[] = ['start', 'requests', 'documents', 'admin', 'account']
+export const CATEGORY_ORDER: Category[] = ['start', 'payments', 'requests', 'documents', 'admin', 'account']
 
 export interface Article { id: string; title: string; summary: string; category: Category; roles: Role[]; blocks: Block[]; related?: string[] }
 
@@ -27,24 +27,24 @@ const ADMIN: Role[] = ['ADMIN']
 export const ARTICLES: Article[] = [
   /* ------------------------------------------------------------- getting started */
   {
-    id: 'getting-started', title: 'Getting started', category: 'start', roles: ALL, related: ['request-documents', 'request-statuses', 'glossary'],
+    id: 'getting-started', title: 'Getting started', category: 'start', roles: ALL, related: ['register-employee', 'plans-payments', 'request-statuses'],
     summary: 'The few steps that get you from sign-in to your first document.',
     blocks: [
-      { t: 'p', roles: ['USER'], text: 'Support Docs lets you request HR documents (experience letters, relieving letters, payslips and more), follow each request, and download the finished PDF.' },
+      { t: 'p', roles: ['USER'], text: 'Support Docs gets you HR documents (experience letters, relieving letters, payslips and more). You register once, choose a plan for each employment term and pay by UPI; the documents in your plan are then requested for you automatically.' },
       { t: 'steps', roles: ['USER'], items: [
-        '**Complete your profile.** Add your email, phone, gender, date of birth and address under **My profile**.',
-        '**Add your employment term.** This is your role and your joining date (and leaving date, if you have left). Documents are created for a specific term.',
-        '**Wait for your Employee ID and company.** Your administrator assigns these. You will see them appear on your profile and get a notification.',
-        '**Request a document.** Use **Request documents**, review what will appear in it, and submit.',
-        '**Download it.** When an administrator has approved and generated it, it appears under **My documents**.',
+        '**Register.** The registration has five short steps: your details (including the **country you are going to**), compare the plans, add your terms with a plan each, pay by UPI, and submit the UTR. See *Registering step by step*.',
+        '**Wait for verification.** The administrator checks your UTR. Meanwhile the documents in your plan are already with them. Follow the payment under **Payment history**.',
+        '**Follow your documents** under **My requests**. Each document moves from Pending to Approved and Generated.',
+        '**Download them** from **My documents**. Use **Preview** to read a document without leaving the list.',
+        '**Need more?** Add another term with its own plan with **+ Add terms with plans** on **My profile**, or ask for a document your plan includes with **Request documents**.',
       ] },
-      { t: 'p', roles: ['CONSULTANCY'], text: 'Support Docs lets you manage your employees, request their HR documents in bulk, follow each request, and download the finished PDFs.' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'Support Docs gets HR documents for the people you place. You register each employee, choose a plan for each of their employment terms and pay by UPI; the documents in each plan are then requested automatically, and you follow everything from the employee’s page.' },
       { t: 'steps', roles: ['CONSULTANCY'], items: [
         '**Add your contact details** under **Profile**, so the administrator can reach you.',
-        '**Add your employees** under **My employees**, and an employment term (role and dates) for each one.',
-        '**Wait for Employee IDs and companies.** The administrator assigns these per employee. You get a notification when they are set.',
-        '**Request documents** from **New request**. Pick employees, documents and terms, review, and submit.',
-        '**Download them** from **Generated documents** once the administrator has approved and generated them.',
+        '**Register an employee** from **My employees → + Register employee**: their personal details and the **country they are going to**, then the plans, their terms with a plan each, the UPI payment and the UTR. See *Registering step by step*.',
+        '**Wait for verification.** The administrator checks the UTR. Follow it under **Payment history**.',
+        '**Follow the documents** on the employee’s page (**My employees → the employee**): the *Document requests* and *Generated documents* tabs show every document and its status.',
+        '**Download them** from the employee’s *Generated documents* tab. **Preview** opens a document without leaving the page.',
       ] },
       { t: 'p', roles: ['ADMIN'], text: 'You run the system. Setting it up properly once makes everything after it quick.' },
       { t: 'steps', roles: ['ADMIN'], items: [
@@ -54,8 +54,8 @@ export const ARTICLES: Article[] = [
         '**Review settings** under **Settings** (date format, salary split, payslip holidays). The defaults suit most organizations.',
         '**Review and approve requests** as they arrive, then **generate** the PDFs. See *Reviewing requests* and *Generating documents*.',
       ] },
-      { t: 'note', tone: 'tip', text: 'The **Getting started** checklist on your Overview ticks itself off as you do these things. You can hide it, and bring it back from this page.' },
-      { t: 'link', to: '', label: 'Go to my overview' },
+      { t: 'note', tone: 'tip', text: 'The **Getting started** checklist on your Dashboard ticks itself off as you do these things. You can hide it, and bring it back from this page.' },
+      { t: 'link', to: '', label: 'Go to my dashboard' },
     ],
   },
   {
@@ -64,6 +64,10 @@ export const ARTICLES: Article[] = [
     blocks: [
       { t: 'table', head: ['Term', 'Meaning'], rows: [
         ['Employment term', 'A period of employment: role, department, joining date and (if ended) leaving date. An employee can have several terms, and each document is created for one term.'],
+        ['Plan', 'What a term is registered for (Plan 1 to Plan 7). The plan decides which documents can be requested for that term, and its price is what you pay. Each term has its own plan.'],
+        ['UTR', 'The 12–22 character UPI reference of your payment, shown in your UPI or bank app. You submit it so the administrator can find the payment.'],
+        ['Payment verification', 'The administrator checking your UTR against their bank. Verified: the plan is active. Not verified: the payment is rejected with a reason and you pay again.'],
+        ['Country going to', 'The country the employee needs the documents for, for example for a visa or background check.'],
         ['Employee ID', 'The identifier an administrator assigns to an employee. It appears on documents. Only administrators can set or change it.'],
         ['Company', 'The organization whose letterhead is used. It is set on the employment term, by an administrator.'],
         ['Template', 'The DOCX letter layout for one company and one document type, with `{{placeholders}}` that are filled in from the records.'],
@@ -77,22 +81,77 @@ export const ARTICLES: Article[] = [
     ],
   },
 
+  /* ------------------------------------------------------------- plans & payments */
+  {
+    id: 'register-employee', title: 'Registering step by step', category: 'payments', roles: REQUESTERS, related: ['plans-payments', 'payment-history'],
+    summary: 'The five registration steps, from details to UTR.',
+    blocks: [
+      { t: 'p', roles: ['USER'], text: 'Registration takes you from your details to a paid plan. Your progress is saved after every step, so you can stop and come back from **My profile**.' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'Open **My employees → + Register employee**. Progress is saved after every step; an unfinished registration shows **Complete registration** on the employee’s page.' },
+      { t: 'steps', items: [
+        '**Employee details.** Full name (required), email, phone, gender, date of birth, **country going to** and address. Employee ID and job details are not asked here: the administrator assigns the Employee ID, and the job details go on each term.',
+        '**Compare plans.** All seven plans side by side, with the documents each one includes. Choose the one that fits; you can still pick a different plan per term in the next step.',
+        '**Terms & plans.** Add each employment period the documents are for (designation, department, dates) and choose its plan. Use **+ Add another term** for more. The **total to pay** is the sum of the plans.',
+        '**Pay by UPI.** Scan the QR code with any UPI app (or tap **Open UPI app** on a phone). Check the amount and the payment note, then pay.',
+        '**Submit UTR.** Type the UTR / UPI reference from your app and submit. The documents in each plan are sent to the administrator straight away.',
+      ] },
+      { t: 'note', tone: 'tip', text: 'After submitting you see each term as **Pending** until the administrator verifies the payment. Follow it under **Payment history**.' },
+      { t: 'link', to: 'register', label: 'Open registration', roles: ['USER'] },
+      { t: 'link', to: 'employees/register', label: 'Register an employee', roles: ['CONSULTANCY'] },
+    ],
+  },
+  {
+    id: 'plans-payments', title: 'Plans and payments', category: 'payments', roles: REQUESTERS, related: ['register-employee', 'payment-history'],
+    summary: 'What a plan covers, paying several terms at once, and what verification does.',
+    blocks: [
+      { t: 'ul', items: [
+        'Every **term** has its own **plan**. The plan decides which documents can be requested for that term; the rest are not available for it.',
+        'You can pay for **several terms in one UPI payment**. The amount is the total of their plans, and one UTR covers them all.',
+        'When you submit the UTR, every document in each plan is **requested automatically** and sent to the administrator. You do not need to request them one by one.',
+        'The administrator **verifies** the payment. Verified: the plan is active and work on the documents continues. Not verified: you see the reason, the requests sent with it are withdrawn, and the term shows **Pay now** again.',
+        'A term’s plan can be changed until it is paid. After payment it is locked; the administrator can still move it to another plan.',
+      ] },
+      { t: 'table', head: ['Payment status', 'Meaning'], rows: [
+        ['Unpaid', 'No payment yet. Use **Pay now** on the term.'],
+        ['Pending', 'UTR submitted; the administrator is checking it.'],
+        ['Approved', 'Verified. The plan is active.'],
+        ['Rejected', 'Not verified. The reason is shown; pay again with the correct UTR.'],
+      ] },
+      { t: 'p', roles: ['USER'], text: 'Your terms, plans and payments are under **My profile → Plans & payments**. **+ Add terms with plans** takes you through the plan and payment steps for new terms only.' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'Each employee’s terms, plans and payments are on their page under **Overview → Plans & payments**, with **Pay now** and **+ Add terms with plans**.' },
+    ],
+  },
+  {
+    id: 'payment-history', title: 'Payment history', category: 'payments', roles: REQUESTERS, related: ['plans-payments', 'notifications'],
+    summary: 'Every payment you submitted and whether it was verified.',
+    blocks: [
+      { t: 'p', text: '**Payment history** in the left menu lists every UPI payment you submitted: the employee, the terms and plans it paid for, the amount, the UTR, when you submitted it, its status and when it was verified.' },
+      { t: 'ul', items: [
+        'Use the tabs to see **All**, **Waiting for verification**, **Approved** or **Rejected** payments, and search by employee name or UTR.',
+        'A rejected payment shows the administrator’s reason under its status.',
+        'Payment notifications (submitted, verified, not verified) open this page. They are also under the **Payments** tab of your notifications.',
+      ] },
+      { t: 'link', to: 'payments', label: 'Open payment history' },
+    ],
+  },
+
   /* ------------------------------------------------------------- requests */
   {
     id: 'request-documents', title: 'Requesting documents', category: 'requests', roles: REQUESTERS, related: ['missing-information', 'request-statuses'],
     summary: 'How the request wizard works, step by step.',
     blocks: [
+      { t: 'note', tone: 'tip', roles: REQUESTERS, text: 'You usually do not need this: when a payment is submitted, every document in each term’s plan is requested automatically. Use **Request documents** (or **New request**) for something extra your plan includes, such as another payslip month.' },
       { t: 'p', text: 'Open **Request documents** (or **New request**). The wizard has six steps, and everything you choose is kept as you move between them.' },
       { t: 'steps', items: [
         '**Employee.** Choose who the documents are for. Individual users just confirm their own details; consultancies can pick several employees.',
         '**Documents.** Choose one or more document cards. A card is *Available* when a template exists for the company on at least one of your terms; the terms it applies to are shown on it.',
-        '**Terms.** Choose which employment term each document is for. The latest term is preselected.',
+        '**Terms.** Choose which employment term each document is for. Only terms whose plan is paid and includes that document can be chosen.',
         '**Review.** You see what is still missing for each document, grouped by who can fix it (see *Missing information*). You can remove any combination here.',
         '**Confirm.** A summary of exactly what will be submitted. Nothing is sent until you press **Submit**.',
         '**Submitted.** You get a reference and the list of requests created, each with its own status.',
       ] },
       { t: 'p', roles: ['USER'], text: 'The first step simply confirms your own details. You are always requesting for yourself.' },
-      { t: 'p', roles: ['CONSULTANCY'], text: 'In the first step you can pick several employees. Every combination of employee, document and term becomes its own request (up to 100 in one batch).' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'In the first step you can pick several employees. Every combination of employee, document and term becomes its own request (up to 100 in one batch). Afterwards, follow them on each employee’s *Document requests* tab.' },
       { t: 'note', tone: 'tip', text: 'You can still submit with missing information, and an administrator may fix it. But a document can only be generated once everything it needs is filled in, so fixing it first is faster.', roles: REQUESTERS },
       { t: 'p', text: 'You can cancel a request until it is approved. After approval, ask the administrator if something needs to change.' },
       { t: 'link', to: 'requests/new', label: 'Start a request' },
@@ -127,8 +186,10 @@ export const ARTICLES: Article[] = [
       ] },
       { t: 'p', text: 'Every request keeps a **timeline** of each change, who made it and any note. Open a request to see it.' },
       { t: 'p', roles: REQUESTERS, text: 'Each document in a batch has its own status, so one rejected document never blocks the others.' },
+      { t: 'p', roles: REQUESTERS, text: 'Documents requested with a payment stay **Pending Admin** until the administrator has verified the payment. If the payment is not verified, those requests become **Cancelled**; they are requested again when you pay again.' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'You see these statuses on each employee’s *Document requests* tab, and on the Dashboard under *Requests in progress*.' },
       { t: 'p', roles: ADMIN, text: 'Requests are grouped into queues on **Document requests**: Pending, Under review, Ready to generate (approved), Generated and Rejected, with live counts.' },
-      { t: 'link', to: 'requests', label: 'Open requests' },
+      { t: 'link', to: 'requests', label: 'Open requests', roles: ['ADMIN', 'USER'] },
     ],
   },
   {
@@ -147,20 +208,22 @@ export const ARTICLES: Article[] = [
         'You can edit an open request (document type, term, extra details). The requester is notified of the change.',
         'A requester can cancel their request only before it is approved.',
       ] },
-      { t: 'link', to: 'requests', label: 'Open requests' },
+      { t: 'link', to: 'requests', label: 'Open requests', roles: ['ADMIN', 'USER'] },
     ],
   },
   {
     id: 'notifications', title: 'Notifications', category: 'account', roles: ALL, related: ['request-statuses'],
     summary: 'What you are told about, and where to find it.',
     blocks: [
-      { t: 'p', text: 'The **bell** at the top shows your unread count. Click it for the latest items, or **View all notifications** for the full history with Requests, Documents and Employees tabs. New items also appear briefly as a message on screen. Nothing is sent by email.' },
+      { t: 'p', text: 'The **bell** at the top shows your unread count. Click it for the latest items, or **View all notifications** for the full history with Requests, Documents, Employees and Payments tabs. New items also appear briefly as a message on screen. Nothing is sent by email.' },
       { t: 'ul', roles: REQUESTERS, items: [
+        'Your payment was submitted, verified, or not verified (with the reason). These open **Payment history**.',
         'Your request was submitted, taken into review, approved or rejected (with the reason).',
         'A document was generated, regenerated or withdrawn.',
         'An administrator changed your request, employee or term details, or assigned an Employee ID or company.',
       ] },
       { t: 'ul', roles: ADMIN, items: [
+        'A payment is waiting to be verified (it says how many documents came with it). This opens **Payments**.',
         'A new request or batch was submitted, or a regeneration was asked for.',
         'A requester cancelled a request.',
         'A consultancy or employee changed their details or profile.',
@@ -174,26 +237,31 @@ export const ARTICLES: Article[] = [
     id: 'profile-terms', title: 'Your profile and employment terms', category: 'start', roles: ['USER'], related: ['missing-information'],
     summary: 'What to fill in, and what only an administrator can change.',
     blocks: [
-      { t: 'p', text: '**My profile** shows a checklist of what is needed before documents can be created, split into what you can do and what only an administrator can do.' },
+      { t: 'p', text: '**My profile** shows your details, your terms with their plans and payments, and a checklist of what is still needed.' },
       { t: 'ul', items: [
-        '**You** fill in your personal details and your employment terms (role, department, joining and leaving dates).',
+        '**You** fill in your personal details (name, email, phone, gender, date of birth, **country going to** and address) and your employment terms (role, department, joining and leaving dates).',
+        'Each term has its own **plan**. You can change a term’s plan until it is paid; after that, ask the administrator.',
         '**An administrator** assigns your **Employee ID** and **company**. These fields are locked for you.',
-        'You can add more than one term, for example if you left and rejoined. Each term keeps its own details.',
+        'To add another term, use **+ Add terms with plans** in *Plans & payments*: it takes you through the plan and payment steps for the new term only.',
       ] },
       { t: 'link', to: 'profile', label: 'Open my profile' },
     ],
   },
   {
-    id: 'employees-terms', title: 'Employees and terms', category: 'start', roles: ['CONSULTANCY'], related: ['missing-information', 'request-documents'],
-    summary: 'Adding employees and their employment terms.',
+    id: 'employees-terms', title: 'Your employees', category: 'start', roles: ['CONSULTANCY'], related: ['register-employee', 'plans-payments'],
+    summary: 'The employee page: details, terms, plans, requests and documents in one place.',
     blocks: [
-      { t: 'steps', items: [
-        'Open **My employees** and choose **Add employee**. A name is enough to start; add the rest when you have it.',
-        'Open the employee and add an **employment term**: designation, department, joining date and (if they left) leaving date. Add more terms for later or earlier employment.',
-        'Use the tabs on the employee page to see their requests and generated documents.',
+      { t: 'p', text: 'Register new people with **My employees → + Register employee** (see *Registering step by step*). Open anyone from the list to see their page, which has these tabs:' },
+      { t: 'table', head: ['Tab', 'What it shows'], rows: [
+        ['Overview', '**Plans & payments**: each term with its plan, payment status and included documents, **Pay now** for unpaid terms, **+ Add terms with plans**, and the payment history.'],
+        ['Personal information', 'Name, email, phone, gender, date of birth, country going to and address. Change them with **Edit** on this tab.'],
+        ['Terms', 'Each employment term (designation, department, dates, salary) and its plan. Add or edit terms here.'],
+        ['Document requests', 'Every document asked for this employee and its status. Open one to see its timeline.'],
+        ['Generated documents', 'The finished PDFs. **Preview** opens one in a window; **Download PDF** saves it.'],
       ] },
       { t: 'ul', items: [
         'The **Employee ID** and **company** are assigned by an administrator and are locked for you. You are notified when they are set.',
+        'A term’s plan can be changed until it is paid. After that, only the administrator can change it.',
         'Each employee belongs to your consultancy only. Other consultancies cannot see them.',
       ] },
       { t: 'link', to: 'employees', label: 'Open my employees' },
@@ -214,7 +282,8 @@ export const ARTICLES: Article[] = [
     id: 'documents', title: 'Previewing and downloading documents', category: 'documents', roles: ALL, related: ['faq', 'generate-documents'],
     summary: 'Open a generated document, zoom, and download the PDF.',
     blocks: [
-      { t: 'p', text: 'Open a document from the documents list. The PDF is on the right and its details are on the left (company, term, letter date, template version and the request it belongs to).' },
+      { t: 'p', roles: ['USER', 'ADMIN'], text: 'Every document in the documents list has a **Preview** button that opens the PDF in a window, and **Open** for the full document page: the PDF on the right and its details on the left (company, term, letter date, template version and the request it belongs to).' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'Open the employee from **My employees**, then the *Generated documents* tab. **Preview** opens the PDF in a window; **Download PDF** saves it.' },
       { t: 'ul', items: [
         '**Zoom** with the − and + buttons, or **Fit width**. **Page** with ‹ and › when a document has more than one page.',
         '**Keyboard:** ← → change page, + − zoom, 0 fits to width.',
@@ -223,8 +292,9 @@ export const ARTICLES: Article[] = [
       ] },
       { t: 'p', roles: REQUESTERS, text: 'If something in a document is wrong, correct the employee or term details first, then choose **Request regeneration** on the document. The administrator creates a new version and you are notified.' },
       { t: 'p', roles: REQUESTERS, text: 'You only ever see the current version of a document. If a document was withdrawn, it disappears from your list.' },
+      { t: 'p', roles: ['CONSULTANCY'], text: 'The Dashboard also shows *Recently generated documents* across all your employees.' },
       { t: 'p', roles: ADMIN, text: 'Admins also see who generated a document, its full version history, and the other documents of the same request (for example the other months of a payslip batch).' },
-      { t: 'link', to: 'letters', label: 'Open documents' },
+      { t: 'link', to: 'letters', label: 'Open documents', roles: ['ADMIN', 'USER'] },
     ],
   },
   {
@@ -291,7 +361,7 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'import-employees', title: 'Import employees from a file', category: 'requests', roles: ['ADMIN', 'CONSULTANCY'], related: ['employees-terms', 'reports'],
+    id: 'import-employees', title: 'Import employees from a file', category: 'requests', roles: ['ADMIN'], related: ['employees-terms', 'reports'],
     summary: 'Add many employees at once from Excel or CSV.',
     blocks: [
       { t: 'steps', items: [
@@ -396,6 +466,10 @@ export const ARTICLES: Article[] = [
     id: 'faq', title: 'Common questions', category: 'account', roles: ALL, related: ['request-statuses', 'missing-information', 'documents'],
     summary: 'Quick answers to what people ask most.',
     blocks: [
+      { t: 'p', roles: REQUESTERS, text: '**I paid. When do I get the documents?** The documents in the plan were requested when you submitted the UTR. The administrator verifies the payment first, then approves and generates each document. You are notified at each step.' },
+      { t: 'p', roles: REQUESTERS, text: '**My payment was not verified.** Open **Payment history** to read the reason (often a mistyped UTR). Then use **Pay now** on the term in *Plans & payments*, pay, and submit the correct UTR. The documents are requested again.' },
+      { t: 'p', roles: REQUESTERS, text: '**Can I pay for several terms at once?** Yes. Add the terms, each with its plan, and you pay the total with one UPI payment and one UTR.' },
+      { t: 'p', roles: REQUESTERS, text: '**I chose the wrong plan.** Change it on the term before paying. After the payment is submitted the plan is locked; ask the administrator to change it.' },
       { t: 'p', roles: REQUESTERS, text: '**Why can\'t I change my Employee ID or company?** An administrator assigns them, so every document uses the right ones. You will be notified when they are set.' },
       { t: 'p', roles: REQUESTERS, text: '**My request is still Pending. Is something wrong?** No. It is waiting for an administrator. You are notified at every step, and the request page shows its timeline.' },
       { t: 'p', roles: REQUESTERS, text: '**My request was rejected.** Open it to read the reason, fix the cause (usually a detail on the employee or term), and submit a new request.' },

@@ -52,6 +52,11 @@ export interface Term {
   employment_type: string | null
   salary: string | null
   status: string
+  /** This term's registration plan and its payment state. */
+  plan_code: string | null
+  payment_status: PaymentStatus
+  /** Plan-limited letter types that may be requested for this term; null = no plan limit. */
+  allowed_letter_types: string[] | null
 }
 
 export interface Employee {
@@ -63,12 +68,41 @@ export interface Employee {
   gender: string | null
   date_of_birth: string | null
   address: string | null
+  destination_country: string | null
   designation: string | null
   department: string | null
   employment_status: string
   owner_type: 'USER' | 'CONSULTANCY'
   consultancy_name: string | null
+  /** Summary of the latest term's plan and payment (each term has its own). */
+  plan_code: string | null
+  payment_status: PaymentStatus
   terms?: Term[]
+}
+
+export type PaymentStatus = 'UNPAID' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXEMPT'
+
+export interface Plan { code: string; name: string; category: string; amount: string; features: string[]; letter_types: string[] }
+export interface PlanFeature { key: string; label: string; letter_types: string[] }
+export interface PlanCatalog { plans: Plan[]; features: PlanFeature[]; gated_letter_types: string[]; note: string; upi_configured: boolean }
+export interface PaymentItem { employee_term_id: number; term_number: number; plan_code: string; plan_label: string; amount: string }
+export interface PaymentQr { upi_id: string; payee_name: string; amount: string; note: string; items: PaymentItem[]; upi_uri: string; qr: string[] }
+export interface Payment {
+  id: number
+  employee_id: number
+  employee_name: string
+  consultancy_name: string | null
+  items: PaymentItem[]
+  term_numbers: number[]
+  plan_label: string
+  amount: string
+  utr_number: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  submitted_by_username: string
+  reviewed_by_username: string | null
+  reviewed_at: string | null
+  admin_note: string | null
+  created_at: string
 }
 
 export interface Company {
@@ -179,7 +213,7 @@ export interface HistoryItem {
   created_at: string
 }
 
-export type NotificationCategory = 'request' | 'document' | 'employee' | 'general'
+export type NotificationCategory = 'request' | 'document' | 'employee' | 'payment' | 'general'
 
 export interface AppNotification {
   id: number
@@ -312,3 +346,15 @@ export interface HealthTrends { days: string[]; series: { requests: number[]; do
 
 export interface OnboardingItem { id: string; title: string; description: string; done: boolean; link: string | null; cta: string | null; optional: boolean; waiting: boolean }
 export interface OnboardingState { tour_done: boolean; checklist_dismissed: boolean; checklist: OnboardingItem[]; progress: { done: number; total: number } }
+
+export type InquiryStatus = 'new' | 'in_progress' | 'resolved'
+export interface Inquiry {
+  id: number; name: string; email: string; phone: string; message: string
+  status: InquiryStatus; admin_note: string | null; created_at: string; updated_at: string
+}
+export interface SitePlan { name: string; price: string; period: string; description: string; features: string[]; highlighted: boolean }
+export interface SiteContent {
+  pricing: { heading: string; subheading: string; note: string; plans: SitePlan[] }
+  consultancy: { heading: string; body: string; points: string[] }
+  contact: { email: string; phone: string; address: string; hours: string }
+}

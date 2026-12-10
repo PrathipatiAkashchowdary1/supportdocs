@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom'
+import { PricingPlans } from '../../components/site/PricingPlans'
+import { useSite } from '../../hooks/useSite'
 
 const documentGroups = [
     {
@@ -46,6 +48,7 @@ const faqs = [
 ]
 
 export default function HomePage() {
+  const site = useSite().data
   return (
     <>
       <section className="relative isolate overflow-hidden bg-navy-900 text-white">
@@ -188,6 +191,41 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {site && site.pricing.plans.length > 0 && (
+        <section className="bg-slate-50">
+          <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-700">Pricing</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{site.pricing.heading}</h2>
+              {site.pricing.subheading && <p className="mt-4 leading-7 text-slate-600">{site.pricing.subheading}</p>}
+            </div>
+            <div className="mt-12"><PricingPlans plans={site.pricing.plans} /></div>
+            {site.pricing.note && <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-slate-500">{site.pricing.note}</p>}
+          </div>
+        </section>
+      )}
+
+      {site && (site.consultancy.body || site.consultancy.points.length > 0) && (
+        <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
+          <div className="grid gap-10 lg:grid-cols-[1fr_0.9fr] lg:gap-20">
+            <div>
+              <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-700">Consultancy</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{site.consultancy.heading}</h2>
+              <p className="mt-4 whitespace-pre-line leading-7 text-slate-600">{site.consultancy.body}</p>
+              <Link to="/services" className="mt-6 inline-flex font-semibold text-slate-900 transition hover:text-brand-700">Learn more <span aria-hidden="true" className="ml-2">→</span></Link>
+            </div>
+            <ul className="space-y-3 self-center">
+              {site.consultancy.points.map((point) => (
+                <li key={point} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">✓</span>
+                  <span className="text-sm font-medium text-slate-800">{point}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
         <div className="mx-auto max-w-3xl text-center">

@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { EmployeeForm, TermsManager } from '../../components/employee'
+import { PaymentPanel } from '../../components/payments'
+import { isPaid } from '../../utils/plans'
 import { Button, Card, DetailRow, ErrorState, Modal, PageHeader, PageSkeleton, StatusBadge } from '../../components/ui'
 import { useAuth } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
@@ -66,24 +68,6 @@ function Readiness({ steps }: { steps: Step[] }) {
   )
 }
 
-function Welcome({ onCreated }: { onCreated: () => void }) {
-  return (
-    <>
-      <PageHeader title="Welcome" subtitle="Create your employee profile to start requesting documents" />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card title="Your details"><EmployeeForm onSaved={onCreated} submitLabel="Create my profile" /></Card>
-        <Card title="What happens next">
-          <ol className="space-y-3 text-sm text-slate-600">
-            {['Create your profile with your basic details.', 'Add your employment term (role and dates).', 'Your administrator assigns your Employee ID and company.', 'Request the documents you need and track them here.'].map((t, i) => (
-              <li key={t} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{i + 1}</span><span>{t}</span></li>
-            ))}
-          </ol>
-        </Card>
-      </div>
-    </>
-  )
-}
-
 export default function ProfilePage() {
   const { user } = useAuth()
   const base = useBase()
@@ -95,7 +79,7 @@ export default function ProfilePage() {
 
   if ((list.loading && !list.data) || (id !== undefined && emp.loading && !emp.data)) return <PageSkeleton />
   if (list.error || !list.data) return <ErrorState message={list.error ?? 'Could not load your profile'} onRetry={list.reload} />
-  if (!id) return <Welcome onCreated={list.reload} />
+  if (!id) return <Navigate to={`${base}/register`} replace />
   if (emp.error || !emp.data) return <ErrorState message={emp.error ?? 'Could not load your profile'} onRetry={emp.reload} />
 
   const e = emp.data
@@ -112,10 +96,11 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title={e.full_name} subtitle={[e.designation, code ? `ID ${code}` : 'Employee ID pending'].filter(Boolean).join(' · ')}
-        actions={<><StatusBadge status={e.employment_status} /><Button variant="secondary" onClick={() => setEditing(true)}>Edit profile</Button><Link to={`${base}/requests/new`}><Button>Request documents</Button></Link></>} />
+        actions={<><StatusBadge status={e.employment_status} /><Button variant="secondary" onClick={() => setEditing(true)}>Edit profile</Button>{(e.terms ?? []).some(isPaid) && <Link to={`${base}/requests/new`}><Button>Request documents</Button></Link>}</>} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
+          <PaymentPanel employee={e} onChanged={emp.reload} />
           <Readiness steps={steps} />
 
           <Card title="Profile details" actions={<Button variant="ghost" onClick={() => setEditing(true)}>Edit</Button>}>
@@ -128,6 +113,7 @@ export default function ProfilePage() {
                   <DetailRow label="Phone">{e.phone ?? '—'}</DetailRow>
                   <DetailRow label="Gender">{e.gender ?? '—'}</DetailRow>
                   <DetailRow label="Date of birth">{fmtDate(e.date_of_birth)}</DetailRow>
+                  <DetailRow label="Country going to">{e.destination_country ?? '—'}</DetailRow>
                   <DetailRow label="Address">{e.address ?? '—'}</DetailRow>
                 </dl>
               </div>

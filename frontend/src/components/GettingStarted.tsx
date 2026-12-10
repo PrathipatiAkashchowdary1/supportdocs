@@ -7,7 +7,7 @@ import { Button, Card } from './ui'
 /**
  * Getting-started checklist. Every item completes by itself from real data (computed by the server), so it can never disagree with
  * what has actually happened. Steps that only an administrator can complete are shown as "waiting", not as tasks.
- * `always` keeps it visible even after it was dismissed from the overview (used on the Help page).
+ * `always` keeps it visible even after it was dismissed from the dashboard (used on the Help page).
  */
 export function GettingStarted({ always = false }: { always?: boolean }) {
   const { data, reload, setChecklistDismissed } = useOnboarding()
@@ -24,7 +24,7 @@ export function GettingStarted({ always = false }: { always?: boolean }) {
   return (
     <Card className="mb-6" title="Getting started" actions={
       data.checklist_dismissed
-        ? <Button variant="ghost" onClick={() => setChecklistDismissed(false)}>Show on my overview</Button>
+        ? <Button variant="ghost" onClick={() => setChecklistDismissed(false)}>Show on my dashboard</Button>
         : <Button variant="ghost" onClick={() => setChecklistDismissed(true)}>{all ? 'Dismiss' : 'Hide'}</Button>
     }>
       <div className="flex items-center gap-3">

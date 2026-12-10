@@ -13,9 +13,12 @@ from app.routers import (
     employee_export,
     employee_import,
     employees,
+    inquiries,
     letters,
     notifications,
     onboarding,
+    payments,
+    public,
     report_presets,
     reports,
     requests,
@@ -38,7 +41,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     routers = (
         auth, users, consultancies, employee_export, employee_import, employees, companies, templates, requests, letters, notifications,
-        onboarding, settings_router, system, dashboard, audit_logs, report_presets, reports,
+        onboarding, settings_router, system, dashboard, audit_logs, report_presets, reports, public, inquiries, payments,
     )
     for r in routers:
         app.include_router(r.router)
