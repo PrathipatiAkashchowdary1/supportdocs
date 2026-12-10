@@ -168,6 +168,29 @@ def test_rejected_payment_cancels_its_requests(client, admin, cons_a, company):
     assert _pay(client, cons_a, eid, tid, "121212121213").json()["requests_created"] == 1
 
 
+def test_admin_edits_paid_term_and_plan(client, admin, cons_a, company):
+    _template(client, admin, company, "Experience Letter")
+    _template(client, admin, company, "Payslip")
+    client.put("/api/settings", headers=admin, json={"values": UPI})
+    eid, tid = _register(client, cons_a, "PLAN_2")
+    pid = _pay(client, cons_a, eid, tid, "343434343434").json()["payment"]["id"]
+    client.post(f"/api/payments/{pid}/approve", headers=admin, json={})
+    # the consultancy cannot change a paid plan, the admin can edit any field of the term, plan included
+    assert client.patch(f"/api/employees/{eid}/terms/{tid}", headers=cons_a, json={"plan_code": "PLAN_3"}).status_code == 409
+    r = client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin,
+                     json={"plan_code": "PLAN_3", "designation": "Trainee", "employee_code": "VO-1"})
+    assert r.status_code == 200, r.text
+    t = r.json()
+    assert (t["plan_code"], t["payment_status"], t["designation"], t["employee_code"]) == ("PLAN_3", "APPROVED", "Trainee", "VO-1")
+    assert r.json()["requests_created"] == 1  # Plan 3 adds Payslip; Experience Letter was already requested
+    types = sorted(q["letter_type"] for q in client.get(f"/api/letter-requests?employee_id={eid}", headers=admin).json()["items"])
+    assert types == ["Experience Letter", "Payslip"]
+    assert _request(client, cons_a, eid, tid, "Payslip").status_code == 201  # the new plan applies to the term
+    # editing other fields raises nothing
+    r = client.patch(f"/api/employees/{eid}/terms/{tid}", headers=admin, json={"department": "Ops"})
+    assert r.json()["requests_created"] == 0
+
+
 def test_reject_needs_reason_and_allows_resubmission(client, admin, user_a):
     client.put("/api/settings", headers=admin, json={"values": UPI})
     eid, tid = _register(client, user_a, "PLAN_1")

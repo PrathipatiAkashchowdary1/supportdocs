@@ -11,6 +11,8 @@ import { ApiError, api, downloadFile } from '../../services/api'
 import type { Employee, HistoryItem, Letter, LetterRequest, Page } from '../../types'
 import { fmtDate } from '../../utils/format'
 import { HelpLink } from '../../components/HelpLink'
+import { TermModal } from '../../components/employee'
+import { planName } from '../../utils/plans'
 
 // Mirrors the server (services/workflow.py). The backend enforces all of this; the UI only reflects it.
 const PRE_APPROVAL = ['SUBMITTED', 'PENDING_ADMIN', 'ASSIGNED', 'VALIDATING', 'UNDER_REVIEW']
@@ -182,6 +184,7 @@ export default function RequestDetailPage() {
   const nav = useNavigate()
   const [confirm, setConfirm] = useState<'cancel' | 'regen' | null>(null)
   const [editing, setEditing] = useState(false)
+  const [editingTerm, setEditingTerm] = useState(false)
   const isAdmin = user?.role === 'ADMIN'
 
   if (loading && !req) return <PageSkeleton />
@@ -227,13 +230,13 @@ export default function RequestDetailPage() {
               <DetailRow label="Company">{req.assigned_company_name ?? term?.company_name ?? '—'}</DetailRow>
               <DetailRow label="Template">{req.assigned_template_name ?? '—'}</DetailRow>
               {req.admin_notes && req.status !== 'REJECTED' && <DetailRow label="Admin notes">{req.admin_notes}</DetailRow>}
-              {req.batch_id && <DetailRow label="Batch"><span className="font-mono text-xs">{req.batch_id.slice(0, 8)}</span></DetailRow>}
+              {req.batch_id && <DetailRow label="Batch">{/^PAYMENT-\d+$/.test(req.batch_id) ? 'Raised with a registration payment' : /^TERM-\d+-PLAN$/.test(req.batch_id) ? 'Raised by a plan change' : <span className="font-mono text-xs">{req.batch_id.slice(0, 8)}</span>}</DetailRow>}
             </dl>
             {isAdmin && OPEN.includes(req.status) && <div className="mt-4"><Button variant="secondary" onClick={() => setEditing(true)}>Edit request</Button></div>}
           </Card>
 
           {isAdmin && term && (
-            <Card title={`Term ${term.term_number} — from records`}>
+            <Card title={`Term ${term.term_number} — from records`} actions={<Button variant="ghost" onClick={() => setEditingTerm(true)}>Edit term</Button>}>
               <dl className="divide-y divide-slate-100">
                 <DetailRow label="Company">{term.company_name ?? '—'}</DetailRow>
                 <DetailRow label="Employee ID">{term.employee_code ?? emp.data?.employee_code ?? '—'}</DetailRow>
@@ -241,6 +244,7 @@ export default function RequestDetailPage() {
                 <DetailRow label="Joining date">{fmtDate(term.joining_date)}</DetailRow>
                 <DetailRow label="Leaving date">{term.leaving_date ? fmtDate(term.leaving_date) : 'Present'}</DetailRow>
                 <DetailRow label="Salary">{term.salary ?? '—'}</DetailRow>
+                <DetailRow label="Plan"><span className="inline-flex flex-wrap items-center gap-1.5">{term.plan_code ? planName(term.plan_code) : '—'} <StatusBadge status={term.payment_status} /></span></DetailRow>
               </dl>
             </Card>
           )}
@@ -287,6 +291,7 @@ export default function RequestDetailPage() {
         </div>
       </div>
 
+      {editingTerm && term && <TermModal employeeId={req.employee_id} term={term} onClose={() => setEditingTerm(false)} onSaved={() => { setEditingTerm(false); emp.reload(); refresh() }} />}
       {editing && emp.data && <EditRequestModal req={req} terms={emp.data.terms ?? []} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh() }} />}
       {confirm === 'cancel' && <ConfirmDialog danger title="Cancel request" message="This request will be cancelled and cannot be reopened." onConfirm={() => act(`/api/letter-requests/${req.id}/cancel`, 'Request cancelled')} onCancel={() => setConfirm(null)} />}
       {confirm === 'regen' && <ConfirmDialog title="Request regeneration" message="The administrator will be asked to regenerate this document." onConfirm={() => act(`/api/letter-requests/${req.id}/request-regeneration`, 'Regeneration requested')} onCancel={() => setConfirm(null)} />}

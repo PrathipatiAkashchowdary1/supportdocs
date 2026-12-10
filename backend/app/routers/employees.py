@@ -16,7 +16,7 @@ from app.schemas.schemas import (
     TermOut,
     TermPatch,
 )
-from app.services import audit, events, plans
+from app.services import audit, events, plan_requests, plans
 from app.services.access import consultancy_id_for, get_employee_or_404, scoped_employees
 from app.services.pagination import PageParams, paginate
 
@@ -214,6 +214,13 @@ def update_term(
         setattr(term, k, v)
     audit.log(db, request, user, "TERM_UPDATED", "employee_term", term.id, old=old, new=changes)
     events.term_updated(db, emp, user, term.term_number, [k for k in changes if changes[k] != old[k]])
+    requested = 0
+    if term.payment_status == plans.APPROVED and term.plan_code and "plan_code" in changes and old["plan_code"] != term.plan_code:
+        # An administrator moved a paid term to another plan: request the documents the new plan adds.
+        db.flush()
+        requested = plan_requests.raise_for_term(
+            db, request, user, emp, term, term.plan_code, f"TERM-{term.id}-PLAN",
+            f"Requested automatically: term {term.term_number} moved to {plans.label(term.plan_code)}")
     db.commit()
     db.refresh(term)
-    return TermOut.model_validate(term).model_dump(mode="json")
+    return {**TermOut.model_validate(term).model_dump(mode="json"), "requests_created": requested}

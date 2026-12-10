@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, Card, ConfirmDialog, DataTable, Modal, PageHeader, Pager, SelectField, StatusBadge, Tabs, TextField } from '../../components/ui'
+import { Button, Card, ConfirmDialog, DataTable, ErrorState, Modal, PageHeader, Pager, SelectField, Spinner, StatusBadge, Tabs, TextField } from '../../components/ui'
 import { useAuth, useToast } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
 import { useFetch } from '../../hooks/useFetch'
 import { usePaged } from '../../hooks/usePaged'
 import { ApiError, api } from '../../services/api'
-import type { BatchGenerateResult, Company, DashboardData, LetterRequest, Page } from '../../types'
+import type { BatchGenerateResult, Company, DashboardData, Employee, LetterRequest, Page } from '../../types'
 import { fieldLabel } from '../../utils/fields'
 import { fmtDate, statusLabel } from '../../utils/format'
 import { HelpLink } from '../../components/HelpLink'
+import { TermModal } from '../../components/employee'
+
+/** Loads the request's employee, then opens the term editor for the request's term (admin). */
+function EditTermFromRequest({ req, onClose, onSaved }: { req: LetterRequest; onClose: () => void; onSaved: () => void }) {
+  const emp = useFetch<Employee>(`/api/employees/${req.employee_id}`)
+  const term = emp.data?.terms?.find((t) => t.id === req.employee_term_id)
+  if (term) return <TermModal employeeId={req.employee_id} term={term} onClose={onClose} onSaved={onSaved} />
+  return (
+    <Modal title={`Edit Term ${req.term_number}`} onClose={onClose}>
+      {emp.error ? <ErrorState message={emp.error} onRetry={emp.reload} /> : emp.data ? <p className="text-sm text-slate-600">This term no longer exists.</p> : <div className="flex justify-center py-8"><Spinner /></div>}
+    </Modal>
+  )
+}
 
 const STATUSES = ['PENDING_ADMIN', 'ASSIGNED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'GENERATED', 'REGENERATION_REQUESTED', 'CANCELLED']
 const MAX_BATCH = 25
@@ -39,6 +52,7 @@ export default function RequestsPage() {
   const isAdmin = user?.role === 'ADMIN'
   const [params, setParams] = useSearchParams()
   const [queue, setQueueState] = useState(() => QUEUES.some((x) => x.id === params.get('queue')) ? (params.get('queue') as string) : 'all')
+  const [editingTerm, setEditingTerm] = useState<LetterRequest | null>(null)
   const [showMore, setShowMore] = useState(false)
   const setQueue = (id: string) => { setQueueState(id); setParams(id === 'all' ? {} : { queue: id }, { replace: true }) }
   const [q, setQ] = useState('')
@@ -142,11 +156,18 @@ export default function RequestsPage() {
             { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             ...(isAdmin ? [{ header: 'Next step', className: 'text-right', render: (r: LetterRequest) => {
               const a = nextAction(r.status)
-              return <Link to={`${base}/requests/${r.id}`}><Button variant={a.primary ? 'primary' : 'secondary'}>{a.label}</Button></Link>
+              return (
+                <div className="flex items-center justify-end gap-1">
+                  <Button variant="ghost" onClick={() => setEditingTerm(r)} aria-label={`Edit term ${r.term_number} of ${r.employee_name}`}>Edit term</Button>
+                  <Link to={`${base}/requests/${r.id}`}><Button variant={a.primary ? 'primary' : 'secondary'}>{a.label}</Button></Link>
+                </div>
+              )
             } }] : []),
           ]} />
         {data && <Pager page={page} totalPages={data.total_pages} total={data.total} onChange={setPage} />}
       </Card>
+
+      {editingTerm && <EditTermFromRequest req={editingTerm} onClose={() => setEditingTerm(null)} onSaved={() => { setEditingTerm(null); reload() }} />}
 
       {confirming && (
         <ConfirmDialog title={`Generate ${selected.size} document${selected.size === 1 ? '' : 's'}?`} confirmLabel="Generate" loading={busy}

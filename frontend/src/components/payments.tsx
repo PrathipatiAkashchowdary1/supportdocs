@@ -7,6 +7,7 @@ import { ApiError, api } from '../services/api'
 import type { Employee, Payment, Plan, PlanCatalog, Term } from '../types'
 import { fmtDateTime } from '../utils/format'
 import { PAYMENT_TEXT, inr, needsPayment, registerLink } from '../utils/plans'
+import { TermModal } from './employee'
 import { Button, Card, DataTable, Modal, SelectField, StatusBadge, TextAreaField, TextField } from './ui'
 
 /** Paying raises the plan's document requests; say how many. */
@@ -165,8 +166,8 @@ function RecordPaymentModal({ employee, term, plans, onClose, onSaved }: { emplo
 }
 
 /** One term's plan: status, what it includes, and the next action (pay, or for an admin review / record). */
-function TermPlanRow({ employee, term, catalog, history, onChanged, onRecord }: {
-  employee: Employee; term: Term; catalog?: PlanCatalog; history: Payment[]; onChanged: () => void; onRecord: () => void
+function TermPlanRow({ employee, term, catalog, history, onChanged, onRecord, onEdit }: {
+  employee: Employee; term: Term; catalog?: PlanCatalog; history: Payment[]; onChanged: () => void; onRecord: () => void; onEdit: () => void
 }) {
   const { user } = useAuth()
   const base = useBase()
@@ -192,6 +193,7 @@ function TermPlanRow({ employee, term, catalog, history, onChanged, onRecord }: 
         <div className="flex gap-2">
           {!isAdmin && needsPayment(term) && <Link to={registerLink(base, user?.role, employee.id)}><Button>{term.plan_code ? 'Pay now' : 'Choose plan & pay'}</Button></Link>}
           {isAdmin && pending && pending.items[0]?.employee_term_id === term.id && <ReviewButtons payment={pending} onDone={onChanged} />}
+          {isAdmin && <Button variant="ghost" onClick={onEdit}>Edit term</Button>}
           {isAdmin && !pending && <Button variant="secondary" onClick={onRecord}>Record payment</Button>}
         </div>
       </div>
@@ -214,6 +216,7 @@ export function PaymentPanel({ employee, onChanged }: { employee: Employee; onCh
   const catalog = useFetch<PlanCatalog>('/api/plans')
   const history = useFetch<Payment[]>(`/api/employees/${employee.id}/payments`)
   const [recording, setRecording] = useState<Term | null>(null)
+  const [editing, setEditing] = useState<Term | null>(null)
   const reload = () => { history.reload(); onChanged() }
   const terms = (employee.terms ?? []).slice().sort((a, b) => a.term_number - b.term_number)
 
@@ -223,7 +226,7 @@ export function PaymentPanel({ employee, onChanged }: { employee: Employee; onCh
         ? <p className="text-sm text-slate-600">No terms yet. Add a term and choose its plan to start requesting documents.</p>
         : <ul className="divide-y divide-slate-100">
             {terms.map((t) => <TermPlanRow key={t.id} employee={employee} term={t} catalog={catalog.data ?? undefined} history={history.data ?? []}
-              onChanged={reload} onRecord={() => setRecording(t)} />)}
+              onChanged={reload} onRecord={() => setRecording(t)} onEdit={() => setEditing(t)} />)}
           </ul>}
       {(history.data?.length ?? 0) > 0 && (
         <details className="mt-4">
@@ -240,6 +243,7 @@ export function PaymentPanel({ employee, onChanged }: { employee: Employee; onCh
           </div>
         </details>
       )}
+      {editing && <TermModal employeeId={employee.id} term={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />}
       {recording && catalog.data && (
         <RecordPaymentModal employee={employee} term={recording} plans={catalog.data.plans} onClose={() => setRecording(null)} onSaved={() => { setRecording(null); reload() }} />
       )}

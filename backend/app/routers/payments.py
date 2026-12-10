@@ -23,16 +23,14 @@ from app.models import (
     EmployeePaymentItem,
     EmployeeTerm,
     LetterRequest,
-    LetterTemplate,
     RequestStatus,
     Role,
     User,
 )
 from app.routers.deps import current_user, require_admin
 from app.schemas.schemas import EmployeeDetail, PaymentCreate, PaymentOut, PaymentReview
-from app.services import app_settings, audit, events, plans, qr, workflow
+from app.services import app_settings, audit, events, plan_requests, plans, qr, workflow
 from app.services.access import get_employee_or_404
-from app.services.numbering import next_number
 from app.services.pagination import PageParams, paginate
 
 router = APIRouter(tags=["payments"])
@@ -77,44 +75,20 @@ def _priced(terms: list[EmployeeTerm]) -> list[tuple[EmployeeTerm, plans.Plan]]:
     return out
 
 
-CLOSED = (RequestStatus.REJECTED, RequestStatus.CANCELLED)
-
-
 def _batch(pay: EmployeePayment) -> str:
     """Batch id of the letter requests raised with a payment, so they can be found again (e.g. cancelled on rejection)."""
     return f"PAYMENT-{pay.id}"
 
 
 def _raise_plan_requests(db: Session, http: Request, pay: EmployeePayment) -> int:
-    """Send every document of each paid term's plan to the administrator as a letter request, on behalf of whoever paid.
-    Letter types without an active template, and documents already requested for that term, are skipped."""
-    available = set(db.execute(select(LetterTemplate.letter_type).where(LetterTemplate.is_active.is_(True))).scalars())
+    """Send the documents of each paid term's plan to the administrator, on behalf of whoever paid."""
     emp, payer = pay.employee, pay.submitter
-    batch_id = _batch(pay)
-    created = 0
-    for item in pay.items:
-        plan = plans.get(item.plan_code)
-        if plan is None:
-            continue
-        term = item.term
-        taken = set(db.execute(select(LetterRequest.letter_type).where(
-            LetterRequest.employee_term_id == term.id, LetterRequest.status.not_in(CLOSED))).scalars())
-        for letter_type in plans.letter_types_for(plan):
-            if letter_type not in available or letter_type in taken:
-                continue
-            req = LetterRequest(
-                request_number=next_number(db, "REQ"), employee_id=emp.id, employee_term_id=term.id,
-                requested_by_user_id=payer.id, requested_by_consultancy_id=emp.consultancy_id,
-                letter_type=letter_type, status=RequestStatus.PENDING_ADMIN, batch_id=batch_id,
-            )
-            db.add(req)
-            db.flush()
-            workflow.record(db, req, RequestStatus.PENDING_ADMIN, payer,
-                            f"Requested automatically with {plans.label(plan.code)} for term {term.term_number}", initial=True)
-            audit.log(db, http, payer, "LETTER_REQUESTED", "letter_request", req.id,
-                      new={"request_number": req.request_number, "employee_id": emp.id, "term": term.term_number,
-                           "letter_type": letter_type, "batch_id": batch_id, "payment_id": pay.id})
-            created += 1
+    created = sum(
+        plan_requests.raise_for_term(db, http, payer, emp, item.term, item.plan_code, _batch(pay),
+                                     f"Requested automatically with {plans.label(item.plan_code)} for term {item.term_number}",
+                                     {"payment_id": pay.id})
+        for item in pay.items
+    )
     events.batch_submitted(db, payer, created)
     return created
 

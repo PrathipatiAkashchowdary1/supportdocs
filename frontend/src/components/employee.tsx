@@ -129,9 +129,10 @@ export function TermForm({ employeeId, term, defaultPlan, onCancel, onSaved, sub
       if (!isAdmin) { delete body.company_id; delete body.employee_code } // locked for users and consultancies
       if (planLocked) delete body.plan_code
       const saved = term
-        ? await api.patch<Term>(`/api/employees/${employeeId}/terms/${term.id}`, body)
+        ? await api.patch<Term & { requests_created?: number }>(`/api/employees/${employeeId}/terms/${term.id}`, body)
         : await api.post<Term>(`/api/employees/${employeeId}/terms`, body)
-      toast.push('success', term ? 'Term updated' : 'Term added')
+      const n = 'requests_created' in saved ? saved.requests_created ?? 0 : 0
+      toast.push('success', term ? `Term updated${n ? `. ${n} document request${n === 1 ? '' : 's'} added for the new plan` : ''}` : 'Term added')
       onSaved(saved)
     } catch (e) {
       if (e instanceof ApiError) { setErrors(e.fieldErrors()); toast.push('error', e.message) }
@@ -155,6 +156,7 @@ export function TermForm({ employeeId, term, defaultPlan, onCancel, onSaved, sub
           <SelectField label={isAdmin ? 'Plan' : 'Plan *'} value={v.plan_code} onChange={set('plan_code')} placeholder="Select the plan for this term…"
             disabled={planLocked} error={errors.plan_code}
             hint={planLocked && term ? `🔒 ${PAYMENT_TEXT[term.payment_status]} — contact the administrator to change the plan`
+              : isAdmin && term?.payment_status === 'APPROVED' && v.plan_code !== (term.plan_code ?? '') ? 'This term is paid. Saving switches it to this plan straight away, without a new payment, and requests the documents the new plan adds.'
               : chosenPlan ? `${inr(chosenPlan.amount)} · decides which documents can be requested for this term` : 'Decides which documents can be requested for this term'}
             options={(catalog.data?.plans ?? []).map((p) => ({ value: p.code, label: `${p.name} · ${p.category} — ${inr(p.amount)}` }))} />
         </div>
@@ -166,7 +168,7 @@ export function TermForm({ employeeId, term, defaultPlan, onCancel, onSaved, sub
   )
 }
 
-function TermModal({ employeeId, term, onClose, onSaved }: { employeeId: number; term?: Term; onClose: () => void; onSaved: () => void }) {
+export function TermModal({ employeeId, term, onClose, onSaved }: { employeeId: number; term?: Term; onClose: () => void; onSaved: () => void }) {
   return (
     <Modal title={term ? `Edit Term ${term.term_number}` : 'Add employment term'} onClose={onClose}>
       <TermForm employeeId={employeeId} term={term} onCancel={onClose} onSaved={onSaved} />
