@@ -90,44 +90,76 @@ DEFAULT_PLANS: tuple[Plan, ...] = tuple(
     Plan(code, name, category, Decimal(amount), frozenset(k for k, row in _GRID.items() if row[i] == "1"))
     for i, (code, name, category, amount) in enumerate(_PLAN_ROWS)
 )
-CODES: tuple[str, ...] = tuple(p.code for p in DEFAULT_PLANS)
 NOTE = "Professional Tax, PF and TDS are charged extra, based on your salary."
 MAX_AMOUNT = Decimal("1000000")
+MAX_PLANS = 20
+MAX_CUSTOM_FEATURES = 30
+BUILTIN_KEYS: frozenset[str] = frozenset(f.key for f in FEATURES)
 
-# Every letter type that some plan controls. Letter types outside this set are not limited by plans.
-GATED_LETTER_TYPES: frozenset[str] = frozenset(t for f in FEATURES for t in f.letter_types)
+
+@dataclass(frozen=True)
+class Catalog:
+    plans: tuple[Plan, ...]
+    features: tuple[Feature, ...]  # the built-in ones first, then the ones an administrator added
+
+
+DEFAULT_CATALOG = Catalog(DEFAULT_PLANS, FEATURES)
 
 # --- administrator edits -------------------------------------------------------------------------------------------------
-# An administrator may change each plan's category, price and what it includes (Website -> Plans & pricing). The edits are
-# stored as one JSON document in ``site_content`` under ``STORE_KEY`` and read through a small per-process cache, refreshed
-# after every save and at most ``TTL_SECONDS`` old otherwise (the same rule as Settings). The seven plan codes are fixed.
+# An administrator edits the plans (name, price, what each includes), adds plans and adds "Included" items (Website ->
+# Plans & contact). Everything is stored as one JSON document in ``site_content`` under ``STORE_KEY``:
+#     {"plans": [{"code", "name", "category", "amount", "features"}], "features": [{"key", "label", "letter_types"}]}
+# where "features" holds only the added items (the built-in ones always exist). It is read through a small per-process
+# cache, refreshed after every save and at most ``TTL_SECONDS`` old otherwise (the same rule as Settings). Anything invalid
+# in the stored document is skipped, never fatal; with no usable plans the defaults apply.
 STORE_KEY = "plans"
 TTL_SECONDS = 15.0
-_cache: tuple[float, tuple[Plan, ...]] | None = None
+_cache: tuple[float, Catalog] | None = None
 
 
-def _apply(doc: object) -> tuple[Plan, ...]:
-    """The default plans with valid edits from ``doc`` applied; anything invalid is ignored, never fatal."""
-    edits = {e.get("code"): e for e in (doc or {}).get("plans", []) if isinstance(e, dict)} if isinstance(doc, dict) else {}
-    keys = {f.key for f in FEATURES}
-    out = []
-    for p in DEFAULT_PLANS:
-        e = edits.get(p.code) or {}
+def _text(v: object, limit: int) -> str:
+    return v.strip()[:limit] if isinstance(v, str) else ""
+
+
+def _apply(doc: object) -> Catalog:
+    if not isinstance(doc, dict):
+        return DEFAULT_CATALOG
+    features = list(FEATURES)
+    for e in doc.get("features") or []:
+        if not isinstance(e, dict):
+            continue
+        key, label_ = _text(e.get("key"), 40), _text(e.get("label"), 60)
+        types = tuple(t for t in (_text(x, 100) for x in (e.get("letter_types") or []) if isinstance(x, str)) if t)
+        if key and label_ and key not in {f.key for f in features}:
+            features.append(Feature(key, label_, types))
+    keys = {f.key for f in features}
+    defaults = {p.code: p for p in DEFAULT_PLANS}
+    plans_: list[Plan] = []
+    for e in doc.get("plans") or []:
+        if not isinstance(e, dict):
+            continue
+        code = _text(e.get("code"), 20)
+        if not code or code in {p.code for p in plans_}:
+            continue
+        base = defaults.get(code)
         try:
-            amount = Decimal(str(e["amount"])) if "amount" in e else p.amount
+            amount = Decimal(str(e["amount"]))
             if not (Decimal(0) <= amount <= MAX_AMOUNT):
-                amount = p.amount
-        except Exception:  # noqa: BLE001 - a bad stored value falls back to the default
-            amount = p.amount
-        category = e.get("category") if isinstance(e.get("category"), str) and e["category"].strip() else p.category
+                raise ValueError
+        except Exception:  # noqa: BLE001 - a bad stored value falls back to the default (or skips a new plan)
+            if base is None:
+                continue
+            amount = base.amount
+        name = _text(e.get("name"), 40) or (base.name if base else code.replace("PLAN_", "Plan "))
+        category = _text(e.get("category"), 40) or (base.category if base else name)
         feats = e.get("features")
-        features = frozenset(f for f in feats if f in keys) if isinstance(feats, list) else p.features
-        out.append(Plan(p.code, p.name, category.strip()[:40], amount, features))
-    return tuple(out)
+        chosen = frozenset(f for f in feats if f in keys) if isinstance(feats, list) else (base.features if base else frozenset())
+        plans_.append(Plan(code, name, category, amount, chosen))
+    return Catalog(tuple(plans_) or DEFAULT_PLANS, tuple(features))
 
 
-def current() -> tuple[Plan, ...]:
-    """The plans in effect (cached per process)."""
+def current_catalog() -> Catalog:
+    """The plans and included items in effect (cached per process)."""
     global _cache
     now = time.monotonic()
     if _cache is not None and now - _cache[0] < TTL_SECONDS:
@@ -139,14 +171,23 @@ def current() -> tuple[Plan, ...]:
             row = db.get(SiteContent, STORE_KEY)
             result = _apply(row.value if row else None)
     except Exception:  # noqa: BLE001 - e.g. no database yet: run on the defaults
-        result = DEFAULT_PLANS
+        result = DEFAULT_CATALOG
     _cache = (now, result)
     return result
+
+
+def current() -> tuple[Plan, ...]:
+    return current_catalog().plans
 
 
 def invalidate() -> None:
     global _cache
     _cache = None
+
+
+def gated_letter_types(cat: Catalog | None = None) -> frozenset[str]:
+    """Every letter type some included item controls. Letter types outside this set are not limited by plans."""
+    return frozenset(t for f in (cat or current_catalog()).features for t in f.letter_types)
 
 
 def get(code: str | None) -> Plan | None:
@@ -158,8 +199,8 @@ def label(code: str | None) -> str:
     return f"{p.name} · {p.category}" if p else (code or "No plan")
 
 
-def letter_types_for(plan: Plan) -> list[str]:
-    return sorted(t for f in FEATURES if f.key in plan.features for t in f.letter_types)
+def letter_types_for(plan: Plan, cat: Catalog | None = None) -> list[str]:
+    return sorted({t for f in (cat or current_catalog()).features if f.key in plan.features for t in f.letter_types})
 
 
 def allowed_letter_types(plan_code: str | None, payment_status: str) -> list[str] | None:
@@ -181,21 +222,23 @@ def check_request(plan_code: str | None, payment_status: str, letter_type: str) 
             return "PAYMENT_PENDING", "The payment for this term is waiting for verification by an administrator."
         return "PAYMENT_REQUIRED", "Choose a plan for this term and complete its payment before requesting documents."
     plan = get(plan_code)
-    if letter_type in GATED_LETTER_TYPES and (plan is None or letter_type not in letter_types_for(plan)):
+    if letter_type in gated_letter_types() and (plan is None or letter_type not in letter_types_for(plan)):
         name = f"{plan.name} ({plan.category})" if plan else "the current plan"
         return "NOT_IN_PLAN", f"{letter_type} is not included in {name}, the plan for this term."
     return None
 
 
-def _plan_json(p: Plan) -> dict:
+def _plan_json(p: Plan, cat: Catalog) -> dict:
     return {"code": p.code, "name": p.name, "category": p.category, "amount": str(p.amount),
-            "features": sorted(p.features), "letter_types": letter_types_for(p)}
+            "features": sorted(p.features), "letter_types": letter_types_for(p, cat)}
 
 
-def catalog(source: tuple[Plan, ...] | None = None) -> dict:
+def catalog(cat: Catalog | None = None) -> dict:
+    cat = cat or current_catalog()
     return {
-        "plans": [_plan_json(p) for p in (source if source is not None else current())],
-        "features": [{"key": f.key, "label": f.label, "letter_types": list(f.letter_types)} for f in FEATURES],
-        "gated_letter_types": sorted(GATED_LETTER_TYPES),
+        "plans": [_plan_json(p, cat) for p in cat.plans],
+        "features": [{"key": f.key, "label": f.label, "letter_types": list(f.letter_types), "builtin": f.key in BUILTIN_KEYS}
+                     for f in cat.features],
+        "gated_letter_types": sorted(gated_letter_types(cat)),
         "note": NOTE,
     }
