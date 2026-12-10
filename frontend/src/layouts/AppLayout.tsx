@@ -30,6 +30,7 @@ const ICONS: Record<string, string> = {
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   menu: 'M4 6h16M4 12h16M4 18h16',
   inbox: 'M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5',
+  rupee: 'M6 4h12M6 9h12M9 4c4 0 6 2 6 5s-2 5-6 5H7l8 7',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
 }
 
@@ -53,6 +54,7 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { to: '/admin/requests', label: 'Document requests', icon: 'file', badge: 'requests' },
         { to: '/admin/letters', label: 'Generated documents', icon: 'filecheck' },
+        { to: '/admin/payments', label: 'Payments', icon: 'rupee' },
       ],
     },
     {
@@ -127,6 +129,7 @@ const CRUMBS: Record<string, string> = {
   users: 'Users & access', consultancies: 'Consultancies', employees: 'Employees', companies: 'Companies', templates: 'Templates',
   requests: 'Document requests', letters: 'Generated documents', 'audit-logs': 'Activity logs', profile: 'My profile',
   notifications: 'Notifications', inquiries: 'Registration messages', website: 'Website', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
+  register: 'Register employee', payments: 'Payments',
 }
 
 function Breadcrumbs({ base, role }: { base: string; role: Role }) {

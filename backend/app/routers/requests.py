@@ -38,7 +38,7 @@ from app.schemas.schemas import (
     RequestPatch,
     ValidationOut,
 )
-from app.services import app_settings, audit, documents, events, workflow
+from app.services import app_settings, audit, documents, events, plans, workflow
 from app.services.access import consultancy_id_for, get_employee_or_404, get_request_or_404, scoped_requests
 from app.services.numbering import next_number
 from app.services.pagination import PageParams, paginate
@@ -74,6 +74,10 @@ def _build_request(db: Session, http: Request, user: User, body: RequestCreate, 
     ).first()
     if not exists:
         raise AppError(422, "INVALID_LETTER_TYPE", "That letter type is not available.")
+    if user.role != Role.ADMIN:
+        blocked = plans.check_request(term.plan_code, term.payment_status, body.letter_type)
+        if blocked:
+            raise AppError(403 if blocked[0] == "NOT_IN_PLAN" else 409, blocked[0], blocked[1])
     if body.requested_template_id is not None:
         t = db.get(LetterTemplate, body.requested_template_id)
         if t is None or t.letter_type != body.letter_type:

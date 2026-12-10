@@ -138,6 +138,9 @@ const badge: Record<string, string> = {
   CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
   SUPERSEDED: 'bg-slate-100 text-slate-600 ring-slate-500/20',
   INACTIVE: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+  UNPAID: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/20',
+  EXEMPT: 'bg-slate-50 text-slate-500 ring-slate-400/20',
   REGENERATION_REQUESTED: 'bg-violet-50 text-violet-700 ring-violet-600/20',
 }
 export function StatusBadge({ status }: { status: string }) {

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ParamsEditor } from '../../components/ParamsEditor'
+import { isPaid, planAllows, registerLink } from '../../utils/plans'
 import { Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pager, Skeleton, StatusBadge, TextField } from '../../components/ui'
 import { useAuth, useToast } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
 import { useFetch } from '../../hooks/useFetch'
 import { usePaged } from '../../hooks/usePaged'
 import { ApiError, api } from '../../services/api'
-import type { BulkResult, CheckResult, DocumentType, Employee, Term } from '../../types'
+import type { BulkResult, CheckResult, DocumentType, Employee, PlanCatalog, Term } from '../../types'
 import { documentBlurb, fieldLabel } from '../../utils/fields'
 import { fmtDate } from '../../utils/format'
 import { compactParams } from '../../utils/params'
@@ -360,6 +361,8 @@ export default function RequestWizard() {
   const [sp] = useSearchParams()
   const role = user?.role ?? 'USER'
   const types = useFetch<DocumentType[]>('/api/document-types')
+  const planCatalog = useFetch<PlanCatalog>('/api/plans')
+  const gated = planCatalog.data?.gated_letter_types
 
   const [step, setStep] = useState(0)
   const [picked, setPicked] = useState<number[]>([])
@@ -407,8 +410,9 @@ export default function RequestWizard() {
   const applicable = useCallback((type: string, term: Term) => {
     const t = typeMap.get(type)
     if (!t) return false
+    if (role !== 'ADMIN' && !planAllows(term, type, gated)) return false  // not in this term's plan (server enforces too)
     return term.company_id == null || t.company_ids.includes(term.company_id)
-  }, [typeMap])
+  }, [typeMap, role, gated])
   const allTerms = picked.flatMap((id) => (details[id]?.terms ?? []).map((t) => ({ emp: details[id], term: t })))
   const applicableCount = (type: string) => allTerms.filter((x) => applicable(type, x.term)).length
   const termLabels = (type: string) => picked.length === 1 ? allTerms.filter((x) => applicable(type, x.term)).map((x) => `Term ${x.term.term_number}`) : []
@@ -453,6 +457,8 @@ export default function RequestWizard() {
   const removeEmployee = (id: number) => setPicked((p) => p.filter((x) => x !== id))
 
   const loaded = picked.length > 0 && picked.every((id) => details[id])
+  // Terms whose plan is not active yet: nothing can be requested for them.
+  const unpaid = role === 'ADMIN' ? [] : picked.flatMap((id) => (details[id]?.terms ?? []).filter((t) => !isPaid(t)).map((term) => ({ emp: details[id], term })))
   const everyHasTerms = loaded && picked.every((id) => (details[id].terms ?? []).length > 0)
   const termsOk = picked.every((id) => (termSel[id] ?? []).length > 0)
   const tooMany = combos.length > MAX_ITEMS
@@ -517,6 +523,16 @@ export default function RequestWizard() {
       <PageHeader title="Request documents" subtitle="Choose who, which documents and which terms. You’ll review everything before submitting." actions={<HelpLink article="request-documents" />} />
       <Stepper step={step} />
       <Card className="max-w-5xl">
+        {unpaid.length > 0 && step <= 1 && (
+          <div role="alert" className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {unpaid.map(({ emp: e, term: t }) => (
+              <p key={t.id}>
+                {e.full_name} · Term {t.term_number}: {t.payment_status === 'PENDING' ? 'the payment is waiting for verification, so no documents can be requested for this term yet.' : 'no active plan. Complete this term’s payment first.'}
+                {t.payment_status !== 'PENDING' && <> <Link className="font-medium underline" to={registerLink(base, role, e.id)}>{t.plan_code ? 'Pay now' : 'Choose plan & pay'}</Link></>}
+              </p>
+            ))}
+          </div>
+        )}
         {step === 0 && <EmployeeStep role={role} picked={picked} details={details} onToggle={toggleEmployee} onRemove={removeEmployee} />}
         {step === 1 && <DocumentsStep docs={docs} setDocs={setDocs} types={typeList} applicableCount={applicableCount} termLabels={termLabels}
           totalTerms={allTerms.length} />}

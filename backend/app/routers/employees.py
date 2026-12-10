@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import AppError
 from app.database.session import get_db
@@ -16,7 +16,7 @@ from app.schemas.schemas import (
     TermOut,
     TermPatch,
 )
-from app.services import audit, events
+from app.services import audit, events, plans
 from app.services.access import consultancy_id_for, get_employee_or_404, scoped_employees
 from app.services.pagination import PageParams, paginate
 
@@ -46,15 +46,18 @@ def _snapshot(obj: object, keys: list[str]) -> dict:
 
 @router.get("")
 def list_employees(
-    q: str | None = None, status: str | None = None, consultancy_id: int | None = None,
+    q: str | None = None, status: str | None = None, consultancy_id: int | None = None, payment_status: str | None = None,
     company_id: int | None = None, page: PageParams = Depends(),
     db: Session = Depends(get_db), user: User = Depends(current_user),
 ) -> dict:
-    stmt = scoped_employees(db, user).order_by(Employee.id.desc())
+    stmt = scoped_employees(db, user).options(selectinload(Employee.terms)).order_by(Employee.id.desc())
     if q:
         stmt = stmt.where(or_(Employee.full_name.ilike(f"%{q}%"), Employee.employee_code.ilike(f"%{q}%")))
     if status:
         stmt = stmt.where(Employee.employment_status == status)
+    if payment_status:
+        paid = select(EmployeeTerm.employee_id).where(EmployeeTerm.payment_status == payment_status)
+        stmt = stmt.where(Employee.id.in_(paid))
     if consultancy_id is not None and user.role == Role.ADMIN:
         stmt = stmt.where(Employee.consultancy_id == consultancy_id)
     if company_id is not None:
@@ -138,6 +141,20 @@ def _check_term(db: Session, data: dict) -> None:
             raise AppError(422, "INVALID_COMPANY", "Select an active company.")
 
 
+def _check_plan(user: User, changes: dict, term: EmployeeTerm | None = None) -> None:
+    """A term's plan must be a listed plan. Once its payment is waiting or verified, only an administrator may change it."""
+    if "plan_code" not in changes:
+        return
+    code = changes["plan_code"] or None
+    changes["plan_code"] = code
+    if code is not None and plans.get(code) is None:
+        raise AppError(422, "INVALID_PLAN", "Choose one of the listed plans.",
+                       [{"field": "plan_code", "message": "Choose one of the listed plans."}])
+    if (term is not None and code != term.plan_code and user.role != Role.ADMIN
+            and term.payment_status in (plans.PENDING, plans.APPROVED, plans.EXEMPT)):
+        raise AppError(409, "PLAN_LOCKED", "This term's plan is already paid for. Contact the administrator to change it.")
+
+
 def _check_dates(joining, leaving) -> None:  # type: ignore[no-untyped-def]
     if joining and leaving and leaving < joining:
         raise AppError(422, "INVALID_DATES", "Leaving date cannot be before joining date.")
@@ -158,6 +175,7 @@ def create_term(
     data = body.model_dump()
     _enforce_locked(user, data, LOCKED_TERM_FIELDS)
     _check_term(db, data)
+    _check_plan(user, data)
     _check_dates(body.joining_date, body.leaving_date)
     if data["term_number"] is None:
         data["term_number"] = (
@@ -189,6 +207,7 @@ def update_term(
     changes = body.model_dump(exclude_unset=True)
     _enforce_locked(user, changes, LOCKED_TERM_FIELDS, term)
     _check_term(db, changes)
+    _check_plan(user, changes, term)
     _check_dates(changes.get("joining_date", term.joining_date), changes.get("leaving_date", term.leaving_date))
     old = _snapshot(term, list(changes))
     for k, v in changes.items():

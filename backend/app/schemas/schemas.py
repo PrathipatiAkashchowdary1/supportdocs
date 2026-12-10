@@ -161,6 +161,7 @@ class TermFields(BaseModel):
     salary: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     status: str = Field(default="ACTIVE", max_length=32)
     additional_data: dict[str, Any] | None = None
+    plan_code: str | None = Field(default=None, max_length=32)
 
 
 class TermCreate(TermFields):
@@ -178,6 +179,7 @@ class TermPatch(BaseModel):
     salary: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     status: str | None = None
     additional_data: dict[str, Any] | None = None
+    plan_code: str | None = None
 
 
 class TermOut(ORM):
@@ -195,6 +197,9 @@ class TermOut(ORM):
     salary: Decimal | None
     status: str
     additional_data: dict[str, Any] | None
+    plan_code: str | None
+    payment_status: str
+    allowed_letter_types: list[str] | None
 
 
 class EmployeeOut(ORM):
@@ -213,11 +218,54 @@ class EmployeeOut(ORM):
     user_id: int | None
     consultancy_id: int | None
     consultancy_name: str | None
+    plan_code: str | None  # latest term's, as a summary
+    payment_status: str
     created_at: datetime
 
 
 class EmployeeDetail(EmployeeOut):
     terms: list[TermOut]
+
+
+# ---- registration payments ----
+class PaymentCreate(BaseModel):
+    # Terms this payment is for; empty = every term still to be paid. Each term's own plan is used.
+    term_ids: list[int] = Field(default_factory=list, max_length=50)
+    # Admin recording a payment for a single term may set its plan here.
+    plan_code: str | None = Field(default=None, max_length=32)
+    # UPI reference / UTR: 12 digits for UPI, up to 22 letters and digits for bank transfers. Optional only for an admin.
+    utr_number: str | None = Field(default=None, max_length=32)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class PaymentReview(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+class PaymentItemOut(ORM):
+    employee_term_id: int
+    term_number: int
+    plan_code: str
+    plan_label: str
+    amount: Decimal
+
+
+class PaymentOut(ORM):
+    id: int
+    employee_id: int
+    employee_name: str
+    consultancy_name: str | None
+    items: list[PaymentItemOut]
+    term_numbers: list[int]
+    plan_label: str
+    amount: Decimal
+    utr_number: str | None
+    status: str
+    submitted_by_username: str
+    reviewed_by_username: str | None
+    reviewed_at: datetime | None
+    admin_note: str | None
+    created_at: datetime
 
 
 # ---- companies / templates ----

@@ -157,6 +157,92 @@ class Employee(TimestampMixin, Base):
     def consultancy_name(self) -> str | None:
         return self.consultancy.name if self.consultancy else None
 
+    # Plans and payments belong to each term. The employee shows the latest term's, as a summary for lists.
+    @property
+    def latest_term(self) -> "EmployeeTerm | None":
+        return max(self.terms, key=lambda t: t.term_number, default=None)
+
+    @property
+    def plan_code(self) -> str | None:
+        t = self.latest_term
+        return t.plan_code if t else None
+
+    @property
+    def payment_status(self) -> str:
+        t = self.latest_term
+        return (t.payment_status or "UNPAID") if t else "UNPAID"
+
+
+class EmployeePayment(TimestampMixin, Base):
+    """One registration payment: one UPI transaction (UTR) that pays the plans of one or more terms of an employee.
+
+    ``amount`` is the total of its items. An administrator verifies the UTR against the bank and approves or rejects it; the
+    decision applies to every term in it. Rows are never deleted, so the history of attempts stays visible."""
+    __tablename__ = "employee_payments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    utr_number: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)  # PENDING | APPROVED | REJECTED
+    submitted_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    admin_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    employee: Mapped[Employee] = relationship(lazy="joined")
+    items: Mapped[list["EmployeePaymentItem"]] = relationship(
+        back_populates="payment", lazy="selectin", cascade="all, delete-orphan", order_by="EmployeePaymentItem.id"
+    )
+    submitter: Mapped[User] = relationship(lazy="joined", foreign_keys=[submitted_by])
+    reviewer: Mapped[User | None] = relationship(lazy="joined", foreign_keys=[reviewed_by])
+
+    @property
+    def employee_name(self) -> str:
+        return self.employee.full_name
+
+    @property
+    def consultancy_name(self) -> str | None:
+        return self.employee.consultancy_name
+
+    @property
+    def submitted_by_username(self) -> str:
+        return self.submitter.username
+
+    @property
+    def reviewed_by_username(self) -> str | None:
+        return self.reviewer.username if self.reviewer else None
+
+    @property
+    def term_numbers(self) -> list[int]:
+        return [i.term_number for i in self.items]
+
+    @property
+    def plan_label(self) -> str:
+        return "; ".join(f"Term {i.term_number} · {i.plan_label}" for i in self.items)
+
+
+class EmployeePaymentItem(Base):
+    """One term paid for by a payment, with the plan and amount at the time of payment."""
+    __tablename__ = "employee_payment_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    payment_id: Mapped[int] = mapped_column(ForeignKey("employee_payments.id"), index=True)
+    employee_term_id: Mapped[int] = mapped_column(ForeignKey("employee_terms.id"), index=True)
+    plan_code: Mapped[str] = mapped_column(String(32))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+    payment: Mapped[EmployeePayment] = relationship(back_populates="items")
+    term: Mapped["EmployeeTerm"] = relationship(lazy="joined")
+
+    @property
+    def term_number(self) -> int:
+        return self.term.term_number
+
+    @property
+    def plan_label(self) -> str:
+        from app.services import plans
+
+        return plans.label(self.plan_code)
+
 
 class EmployeeTerm(TimestampMixin, Base):
     __tablename__ = "employee_terms"
@@ -174,6 +260,10 @@ class EmployeeTerm(TimestampMixin, Base):
     salary: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="ACTIVE")
     additional_data: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Registration plan for this term and its payment state (see services/plans.py). The plan decides which documents can be
+    # requested for this term once an administrator has verified the payment.
+    plan_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    payment_status: Mapped[str] = mapped_column(String(16), default="UNPAID", server_default="UNPAID", index=True)
 
     employee: Mapped[Employee] = relationship(back_populates="terms")
     company: Mapped[Company | None] = relationship(lazy="joined")
@@ -181,6 +271,12 @@ class EmployeeTerm(TimestampMixin, Base):
     @property
     def company_name(self) -> str | None:
         return self.company.name if self.company else None
+
+    @property
+    def allowed_letter_types(self) -> list[str] | None:
+        from app.services import plans
+
+        return plans.allowed_letter_types(self.plan_code, self.payment_status or "UNPAID")
 
 
 class LetterTemplate(TimestampMixin, Base):

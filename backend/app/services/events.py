@@ -195,3 +195,23 @@ def term_updated(db: Session, emp: Employee, actor: User, term_number: int, fiel
                      "success" if assigned else "info")
     else:
         _tell_admins_if_not_admin(db, emp, actor, "Employment term updated", msg)
+
+
+# ------------------------------------------------------------------ registration payments
+PAYMENT = EMPLOYEE  # payments live on the employee, so they share its notification category
+
+
+def payment_submitted(db: Session, emp: Employee, actor: User, plan_label: str, utr: str | None) -> None:
+    if actor.role != Role.ADMIN:
+        notify_admins(db, "Payment to verify", f"{emp.full_name}: {plan_label}, UTR {utr}.", "warning", "payments", PAYMENT,
+                      exclude=actor.id)
+
+
+def payment_reviewed(db: Session, emp: Employee, admin: User, approved: bool, plan_label: str, note: str | None) -> None:
+    if approved:
+        _tell_owners(db, emp, admin, "Payment verified", f"{emp.full_name}: {plan_label} is active. You can request documents now.",
+                     "success")
+    else:
+        reason = f" Reason: {note}" if note else ""
+        _tell_owners(db, emp, admin, "Payment not verified",
+                     f"{emp.full_name}: the payment for {plan_label} could not be verified.{reason}", "error")

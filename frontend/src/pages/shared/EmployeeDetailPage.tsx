@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { EmployeeForm, TermsManager } from '../../components/employee'
+import { PaymentPanel } from '../../components/payments'
+import { isPaid, registerLink } from '../../utils/plans'
 import { Button, Card, DataTable, DetailRow, ErrorState, Modal, PageHeader, PageSkeleton, StatusBadge, Tabs } from '../../components/ui'
 import { useAuth, useToast } from '../../hooks/contexts'
 import { useBase } from '../../hooks/useBase'
@@ -24,6 +26,7 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
   const isAdmin = user?.role === 'ADMIN'
   const canRequest = !isAdmin
   const terms = emp.terms ?? []
+  const paid = terms.some(isPaid)  // documents can be requested for terms whose plan is active
   const requests = history.data?.items ?? []
   const open = requests.filter((r) => !['GENERATED', 'REJECTED', 'CANCELLED'].includes(r.status)).length
 
@@ -33,7 +36,9 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
         actions={<>
           <StatusBadge status={emp.employment_status} />
           <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
-          {canRequest && <Link to={`${base}/requests/new?employee=${emp.id}`}><Button>Request documents</Button></Link>}
+          {canRequest && (paid
+            ? <Link to={`${base}/requests/new?employee=${emp.id}`}><Button>Request documents</Button></Link>
+            : !terms.some((t) => t.payment_status === 'PENDING') && <Link to={registerLink(base, user?.role, emp.id)}><Button>Complete registration</Button></Link>)}
         </>} />
       <Tabs active={tab} onChange={setTab} tabs={[
         { id: 'overview', label: 'Overview' },
@@ -46,6 +51,7 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
 
       {tab === 'overview' && (
         <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-3"><PaymentPanel employee={emp} onChanged={reload} /></div>
           <Card title="Summary" className="lg:col-span-2">
             <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {([
