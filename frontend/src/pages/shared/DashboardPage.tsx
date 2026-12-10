@@ -77,7 +77,7 @@ function AdminDashboard({ data, base }: { data: DashboardData; base: string }) {
   const sum = (keys: string[]) => keys.reduce((n, k) => n + (data.status_counts?.[k] ?? 0), 0)
   return (
     <>
-      <PageHeader title="Overview" subtitle="Start with the three cards below. They show what needs you today."
+      <PageHeader title="Dashboard" subtitle="Start with the three cards below. They show what needs you today."
         actions={<QuickActions>
           <Link to={`${base}/requests`}><Button>Review requests</Button></Link>
           <Link to={`${base}/employees`}><Button variant="secondary">Add employee</Button></Link>
@@ -154,11 +154,7 @@ function MoreDetails({ data, base }: { data: DashboardData; base: string }) {
 function ConsultancyDashboard({ data, base }: { data: DashboardData; base: string }) {
   return (
     <>
-      <PageHeader title="Overview" subtitle="Your employees and their document requests"
-        actions={<QuickActions>
-          <Link to={`${base}/requests/new`}><Button>New document request</Button></Link>
-          <Link to={`${base}/employees`}><Button variant="secondary">My employees</Button></Link>
-        </QuickActions>} />
+      <PageHeader title="Dashboard" subtitle="Your employees and their document requests" />
       <GettingStarted />
       <Stats items={[
         ['Employees', stat(data, 'total_employees')],
@@ -169,11 +165,11 @@ function ConsultancyDashboard({ data, base }: { data: DashboardData; base: strin
         ['Documents ready', stat(data, 'available_letters'), 'emerald'],
       ]} />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2" title="Requests in progress" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/requests`}>All requests</Link>}>
+        <Card className="lg:col-span-2" title="Requests in progress">
           <RequestTable rows={data.pending_queue} base={base} empty="No requests in progress." />
         </Card>
         <Card title="Request status overview"><StatusOverview counts={data.status_counts ?? {}} /></Card>
-        <Card className="lg:col-span-3" title="Recently generated documents" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/letters`}>All documents</Link>}>
+        <Card className="lg:col-span-3" title="Recently generated documents">
           <DataTable rows={data.recent_letters} empty="No documents are ready yet."
             columns={[
               { header: 'Number', render: (l) => l.letter_number },
@@ -193,7 +189,7 @@ function UserDashboard({ data, base }: { data: DashboardData; base: string }) {
   const term = me?.terms?.[0]
   return (
     <>
-      <PageHeader title="Overview" subtitle="Your profile and document requests"
+      <PageHeader title="Dashboard" subtitle="Your profile and document requests"
         actions={<Link to={`${base}/requests/new`}><Button>Request documents</Button></Link>} />
       {emp.data && !me ? (
         <Card className="mb-6" title="Finish your profile">
@@ -202,12 +198,11 @@ function UserDashboard({ data, base }: { data: DashboardData; base: string }) {
         </Card>
       ) : (
         <Card className="mb-6" title="My details" actions={<Link className="text-sm text-brand-600 hover:underline" to={`${base}/profile`}>View profile</Link>}>
-          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-3">
             {([
               ['Name', me?.full_name],
-              ['Employee ID', me?.employee_code],
+              ['Country going to', me?.destination_country],
               ['Company', term?.company_name],
-              ['Designation', me?.designation ?? term?.designation],
             ] as [string, string | null | undefined][]).map(([l, v]) => (
               <div key={l}><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5 text-sm font-medium text-slate-900">{v ?? '—'}</dd></div>
             ))}

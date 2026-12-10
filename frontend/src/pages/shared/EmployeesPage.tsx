@@ -19,7 +19,7 @@ export default function EmployeesPage() {
       <PageHeader title="Employees" subtitle={user?.role === 'ADMIN' ? 'All employees across users and consultancies' : 'Employees you manage'}
         actions={<>
           {user?.role === 'ADMIN' && <Button variant="secondary" onClick={() => setExporting(true)}>Export</Button>}
-          <Link to={`${base}/employees/import`}><Button variant="secondary">Import from file</Button></Link>
+          {user?.role === 'ADMIN' && <Link to={`${base}/employees/import`}><Button variant="secondary">Import from file</Button></Link>}
           {user?.role === 'CONSULTANCY' && <Link to={registerLink(base, user.role)}><Button>+ Register employee</Button></Link>}
         </>} />
       <Card>

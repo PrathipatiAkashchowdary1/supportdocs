@@ -113,6 +113,7 @@ export default function ProfilePage() {
                   <DetailRow label="Phone">{e.phone ?? '—'}</DetailRow>
                   <DetailRow label="Gender">{e.gender ?? '—'}</DetailRow>
                   <DetailRow label="Date of birth">{fmtDate(e.date_of_birth)}</DetailRow>
+                  <DetailRow label="Country going to">{e.destination_country ?? '—'}</DetailRow>
                   <DetailRow label="Address">{e.address ?? '—'}</DetailRow>
                 </dl>
               </div>

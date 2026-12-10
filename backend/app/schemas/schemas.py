@@ -126,6 +126,7 @@ class EmployeeFields(BaseModel):
     gender: Gender | None = None
     date_of_birth: date | None = None
     address: str | None = None
+    destination_country: str | None = Field(default=None, max_length=100)
     designation: str | None = Field(default=None, max_length=200)
     department: str | None = Field(default=None, max_length=200)
     employment_status: str = Field(default="ACTIVE", max_length=32)
@@ -145,6 +146,7 @@ class EmployeePatch(BaseModel):
     gender: Gender | None = None
     date_of_birth: date | None = None
     address: str | None = None
+    destination_country: str | None = Field(default=None, max_length=100)
     designation: str | None = None
     department: str | None = None
     employment_status: str | None = None
@@ -211,6 +213,7 @@ class EmployeeOut(ORM):
     gender: str | None
     date_of_birth: date | None
     address: str | None
+    destination_country: str | None
     designation: str | None
     department: str | None
     employment_status: str

@@ -30,7 +30,7 @@ from app.models import (
 from app.routers.deps import current_user, require_admin
 from app.schemas.schemas import EmployeeDetail, PaymentCreate, PaymentOut, PaymentReview
 from app.services import app_settings, audit, events, plan_requests, plans, qr, workflow
-from app.services.access import get_employee_or_404
+from app.services.access import employee_owner_filter, get_employee_or_404
 from app.services.pagination import PageParams, paginate
 
 router = APIRouter(tags=["payments"])
@@ -89,8 +89,7 @@ def _raise_plan_requests(db: Session, http: Request, pay: EmployeePayment) -> in
                                      {"payment_id": pay.id})
         for item in pay.items
     )
-    events.batch_submitted(db, payer, created)
-    return created
+    return created  # the payment notifications say how many were requested
 
 
 def _cancel_plan_requests(db: Session, http: Request, admin: User, pay: EmployeePayment) -> int:
@@ -190,11 +189,11 @@ def _submit(db: Session, request: Request, user: User, emp: Employee, body: Paym
     audit.log(db, request, user, "PAYMENT_RECORDED" if is_admin else "PAYMENT_SUBMITTED", "employee_payment", pay.id,
               new={"employee_id": emp.id, "terms": [t.term_number for t, _ in priced],
                    "plans": [p.code for _, p in priced], "amount": str(total), "utr": utr})
-    events.payment_submitted(db, emp, user, label, utr)
-    if is_admin:
-        events.payment_reviewed(db, emp, user, True, label, None)
     # The plan's documents go to the administrator together with the payment; rejecting the payment withdraws them.
     requested = _raise_plan_requests(db, request, pay)
+    events.payment_submitted(db, emp, user, label, utr, total, requested)
+    if is_admin:
+        events.payment_reviewed(db, emp, user, True, label, body.note, total, recorded=True)
     db.commit()
     db.refresh(pay)
     db.refresh(emp)
@@ -218,9 +217,13 @@ def submit_term_payment(employee_id: int, term_id: int, body: PaymentCreate, req
 @router.get("/api/payments")
 def list_payments(
     status: str | None = None, q: str | None = None, page: PageParams = Depends(),
-    db: Session = Depends(get_db), _: User = Depends(require_admin),
+    db: Session = Depends(get_db), user: User = Depends(current_user),
 ) -> dict:
+    """All payments for an administrator; a consultancy or user sees the payments of its own employees (payment history)."""
     stmt = select(EmployeePayment).join(Employee, Employee.id == EmployeePayment.employee_id).order_by(EmployeePayment.id.desc())
+    owner = employee_owner_filter(db, user)
+    if owner is not None:
+        stmt = stmt.where(owner)
     if status:
         stmt = stmt.where(EmployeePayment.status == status)
     if q:
@@ -248,10 +251,10 @@ def _review(db: Session, request: Request, admin: User, payment_id: int, approve
             term.payment_status = plans.REJECTED  # the payer can submit a new UTR for this term
     audit.log(db, request, admin, "PAYMENT_APPROVED" if approve else "PAYMENT_REJECTED", "employee_payment", pay.id,
               new={"employee_id": emp.id, "terms": pay.term_numbers, "utr": pay.utr_number, "note": pay.admin_note})
-    events.payment_reviewed(db, emp, admin, approve, pay.plan_label, pay.admin_note)
     # Approving also raises anything not requested yet (e.g. a template added since); rejecting withdraws the requests.
     requested = _raise_plan_requests(db, request, pay) if approve else 0
     cancelled = 0 if approve else _cancel_plan_requests(db, request, admin, pay)
+    events.payment_reviewed(db, emp, admin, approve, pay.plan_label, pay.admin_note, pay.amount, cancelled)
     db.commit()
     db.refresh(pay)
     return {**_out(pay), "requests_created": requested, "requests_cancelled": cancelled}

@@ -200,7 +200,9 @@ export default function RequestDetailPage() {
   return (
     <>
       <PageHeader title={req.request_number} subtitle={`${req.letter_type} · ${req.employee_name} · Term ${req.term_number}`}
-        actions={<><HelpLink article="request-statuses" label="Statuses" /><StatusBadge status={req.status} />{isAdmin && <QueueNav req={req} base={base} />}<Link to={`${base}/requests`}><Button variant="secondary">Back to requests</Button></Link></>} />
+        actions={<><HelpLink article="request-statuses" label="Statuses" /><StatusBadge status={req.status} />{isAdmin && <QueueNav req={req} base={base} />}{user?.role === 'CONSULTANCY'
+          ? <Link to={`${base}/employees/${req.employee_id}?tab=requests`}><Button variant="secondary">Back to {req.employee_name}</Button></Link>
+          : <Link to={`${base}/requests`}><Button variant="secondary">Back to requests</Button></Link>}</>} />
 
       <StepBar status={req.status} />
 

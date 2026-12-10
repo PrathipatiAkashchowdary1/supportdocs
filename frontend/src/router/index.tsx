@@ -85,6 +85,7 @@ export default function AppRoutes() {
           <Route index element={<DashboardPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="register" element={<RegisterEmployeePage />} />
+          <Route path="payments" element={<PaymentsPage />} />
           <Route path="requests" element={<RequestsPage />} />
           <Route path="requests/new" element={<RequestWizard />} />
           <Route path="requests/:id" element={<RequestDetailPage />} />
@@ -100,7 +101,6 @@ export default function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="employees" element={<EmployeesPage />} />
-          <Route path="employees/import" element={<ImportEmployeesPage />} />
           <Route path="employees/register" element={<RegisterEmployeePage />} />
           <Route path="employees/:id" element={<EmployeeDetailPage />} />
           <Route path="requests" element={<RequestsPage />} />
@@ -108,6 +108,7 @@ export default function AppRoutes() {
           <Route path="requests/:id" element={<RequestDetailPage />} />
           <Route path="letters" element={<LettersPage />} />
           <Route path="letters/:id" element={<LetterWorkspacePage />} />
+          <Route path="payments" element={<PaymentsPage />} />
           <Route path="profile" element={<ConsultancyProfilePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="reports" element={<ReportsPage />} />

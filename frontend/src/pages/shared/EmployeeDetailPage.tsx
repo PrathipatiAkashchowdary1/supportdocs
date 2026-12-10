@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { EmployeeForm, TermsManager } from '../../components/employee'
+import { LetterPreviewModal } from '../../components/LetterPreviewModal'
 import { PaymentPanel } from '../../components/payments'
 import { isPaid, registerLink } from '../../utils/plans'
 import { Button, Card, DataTable, DetailRow, ErrorState, Modal, PageHeader, PageSkeleton, StatusBadge, Tabs } from '../../components/ui'
@@ -21,9 +22,11 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
   const [sp] = useSearchParams()
   const [tab, setTab] = useState(() => (['overview', 'personal', 'employment', 'terms', 'requests', 'documents'].includes(sp.get('tab') ?? '') ? sp.get('tab')! : 'overview'))
   const [editing, setEditing] = useState(false)
+  const [previewing, setPreviewing] = useState<Letter | null>(null)
   if (loading && !emp) return <PageSkeleton />
   if (error || !emp) return <ErrorState message={error ?? 'Employee not found'} onRetry={reload} />
   const isAdmin = user?.role === 'ADMIN'
+  const showEmployment = user?.role !== 'CONSULTANCY'
   const canRequest = !isAdmin
   const terms = emp.terms ?? []
   const paid = terms.some(isPaid)  // documents can be requested for terms whose plan is active
@@ -35,7 +38,7 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
       <PageHeader title={emp.full_name} subtitle={[emp.designation, emp.employee_code && `ID ${emp.employee_code}`].filter(Boolean).join(' · ') || undefined}
         actions={<>
           <StatusBadge status={emp.employment_status} />
-          <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
+          {user?.role !== 'CONSULTANCY' && <Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}
           {canRequest && (paid
             ? <Link to={`${base}/requests/new?employee=${emp.id}`}><Button>Request documents</Button></Link>
             : !terms.some((t) => t.payment_status === 'PENDING') && <Link to={registerLink(base, user?.role, emp.id)}><Button>Complete registration</Button></Link>)}
@@ -43,7 +46,7 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
       <Tabs active={tab} onChange={setTab} tabs={[
         { id: 'overview', label: 'Overview' },
         { id: 'personal', label: 'Personal information' },
-        { id: 'employment', label: 'Employment information' },
+        ...(showEmployment ? [{ id: 'employment', label: 'Employment information' }] : []),
         { id: 'terms', label: 'Terms', count: terms.length },
         { id: 'requests', label: 'Document requests', count: history.data?.total },
         { id: 'documents', label: 'Generated documents', count: letters.data?.total },
@@ -56,6 +59,7 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
             <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {([
                 ['Employee ID', emp.employee_code],
+                ['Country going to', emp.destination_country],
                 ['Designation', emp.designation],
                 ['Department', emp.department],
                 ['Managed by', emp.consultancy_name ?? 'Individual user'],
@@ -84,19 +88,20 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
       )}
 
       {tab === 'personal' && (
-        <Card title="Personal information" className="max-w-3xl">
+        <Card title="Personal information" className="max-w-3xl" actions={<Button variant="secondary" onClick={() => setEditing(true)}>Edit</Button>}>
           <dl className="divide-y divide-slate-100">
             <DetailRow label="Full name">{emp.full_name}</DetailRow>
             <DetailRow label="Email">{emp.email ?? '—'}</DetailRow>
             <DetailRow label="Phone">{emp.phone ?? '—'}</DetailRow>
             <DetailRow label="Gender">{emp.gender ?? '—'}</DetailRow>
             <DetailRow label="Date of birth">{fmtDate(emp.date_of_birth)}</DetailRow>
+            <DetailRow label="Country going to">{emp.destination_country ?? '—'}</DetailRow>
             <DetailRow label="Address">{emp.address ?? '—'}</DetailRow>
           </dl>
         </Card>
       )}
 
-      {tab === 'employment' && (
+      {tab === 'employment' && showEmployment && (
         <Card title="Employment information" className="max-w-3xl">
           <dl className="divide-y divide-slate-100">
             <DetailRow label="Employee ID">{emp.employee_code ?? '—'}</DetailRow>
@@ -133,12 +138,16 @@ export function EmployeeView({ employeeId }: { employeeId: number }) {
               { header: 'Company', render: (l) => l.company_name },
               { header: 'Date', render: (l) => fmtDate(l.letter_date) },
               { header: '', className: 'text-right', render: (l) => (
-                <Button variant="secondary" onClick={() => downloadFile(`/api/letters/${l.id}/download`, `${l.letter_number}.pdf`).catch(() => toast.push('error', 'Download failed'))}>Download PDF</Button>
+                <span className="flex justify-end gap-2">
+                  <Button variant="secondary" onClick={() => setPreviewing(l)}>Preview</Button>
+                  <Button variant="secondary" onClick={() => downloadFile(`/api/letters/${l.id}/download`, `${l.letter_number}.pdf`).catch(() => toast.push('error', 'Download failed'))}>Download PDF</Button>
+                </span>
               ) },
             ]} />
         </Card>
       )}
 
+      {previewing && <LetterPreviewModal letter={previewing} onClose={() => setPreviewing(null)} />}
       {editing && (
         <Modal title="Edit employee" onClose={() => setEditing(false)} wide>
           <EmployeeForm employee={emp} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); reload() }} />

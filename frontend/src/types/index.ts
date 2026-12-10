@@ -68,6 +68,7 @@ export interface Employee {
   gender: string | null
   date_of_birth: string | null
   address: string | null
+  destination_country: string | null
   designation: string | null
   department: string | null
   employment_status: string
@@ -212,7 +213,7 @@ export interface HistoryItem {
   created_at: string
 }
 
-export type NotificationCategory = 'request' | 'document' | 'employee' | 'general'
+export type NotificationCategory = 'request' | 'document' | 'employee' | 'payment' | 'general'
 
 export interface AppNotification {
   id: number

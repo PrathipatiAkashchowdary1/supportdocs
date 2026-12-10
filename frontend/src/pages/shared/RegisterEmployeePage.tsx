@@ -203,14 +203,14 @@ function Finished({ emp, base, isUser, onAnother, onNewTerm }: { emp: Employee; 
       <h2 className="mt-4 text-lg font-semibold text-slate-900">{pending ? 'Registration submitted' : 'Registration complete'}</h2>
       <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
         {pending
-          ? `${emp.full_name}: the documents in each term’s plan were sent to the administrator with the payment. The administrator verifies the payment first, then works on the documents — follow them under Document requests.`
+          ? `${emp.full_name}: the documents in each term’s plan were sent to the administrator with the payment. The administrator verifies the payment first, then works on the documents — follow them on ${isUser ? 'My requests' : 'the employee’s page'}.`
           : `${emp.full_name}: every term is paid.`}
       </p>
       <ul className="mx-auto mt-3 max-w-sm space-y-1 text-sm">
         {terms.map((t) => <li key={t.id} className="flex items-center justify-between gap-3"><span>Term {t.term_number}{t.designation ? ` · ${t.designation}` : ''}</span><StatusBadge status={t.payment_status} /></li>)}
       </ul>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <Link to={`${base}/requests`}><Button variant="secondary">View document requests</Button></Link>
+        {isUser && <Link to={`${base}/requests`}><Button variant="secondary">View my requests</Button></Link>}
         <Link to={isUser ? `${base}/profile` : `${base}/employees/${emp.id}`}><Button variant="secondary">{isUser ? 'Go to my profile' : 'View employee'}</Button></Link>
         <Button variant="secondary" onClick={onNewTerm}>Add more terms</Button>
         {!isUser && <Button onClick={onAnother}>Register another employee</Button>}

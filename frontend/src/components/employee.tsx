@@ -8,11 +8,18 @@ import { PAYMENT_TEXT, inr, needsPayment, planName } from '../utils/plans'
 import { clean, emailError, required, type Errors } from '../utils/validate'
 import { Button, Card, DataTable, Modal, SelectField, StatusBadge, TextAreaField, TextField } from './ui'
 
-const blank = { full_name: '', employee_code: '', email: '', phone: '', gender: '', date_of_birth: '', designation: '', department: '', address: '', employment_status: 'ACTIVE' }
+const blank = { full_name: '', employee_code: '', email: '', phone: '', gender: '', date_of_birth: '', destination_country: '', designation: '', department: '', address: '', employment_status: 'ACTIVE' }
+
+/** Suggestions for "Country going to"; any other country can be typed. */
+const COUNTRIES = ['Australia', 'Canada', 'France', 'Germany', 'Ireland', 'Italy', 'Japan', 'Netherlands', 'New Zealand', 'Poland', 'Qatar',
+  'Saudi Arabia', 'Singapore', 'Sweden', 'Switzerland', 'United Arab Emirates', 'United Kingdom', 'United States']
 
 export function EmployeeForm({ employee, onSaved, onCancel, submitLabel }: { employee?: Employee; onSaved: (e: Employee) => void; onCancel?: () => void; submitLabel?: string }) {
   const toast = useToast()
-  const isAdmin = useAuth().user?.role === 'ADMIN'
+  const role = useAuth().user?.role
+  const isAdmin = role === 'ADMIN'
+  // Consultancies and users only give personal details: Employee ID is the admin's, and the job details live on each term.
+  const simple = role !== 'ADMIN'
   const [v, setV] = useState({ ...blank, ...Object.fromEntries(Object.entries(employee ?? {}).filter(([k]) => k in blank).map(([k, x]) => [k, x ?? ''])) })
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
@@ -29,6 +36,7 @@ export function EmployeeForm({ employee, onSaved, onCancel, submitLabel }: { emp
     try {
       const body = clean(v)
       if (!isAdmin) delete body.employee_code // locked: only an administrator can fill or change Employee ID
+      if (simple) { delete body.designation; delete body.department; delete body.employment_status }
       const saved = employee ? await api.patch<Employee>(`/api/employees/${employee.id}`, body) : await api.post<Employee>('/api/employees', body)
       toast.push('success', employee ? 'Employee updated' : 'Employee created')
       onSaved(saved)
@@ -40,15 +48,20 @@ export function EmployeeForm({ employee, onSaved, onCancel, submitLabel }: { emp
   return (
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
       <TextField label="Full name *" value={v.full_name} onChange={set('full_name')} error={errors.full_name} />
-      <TextField label="Employee ID" value={v.employee_code} onChange={set('employee_code')} error={errors.employee_code}
-        disabled={!isAdmin} placeholder={isAdmin ? '' : 'Assigned by admin'} hint={isAdmin ? undefined : '🔒 Only an administrator can fill or change this'} />
+      {!simple && <TextField label="Employee ID" value={v.employee_code} onChange={set('employee_code')} error={errors.employee_code}
+        disabled={!isAdmin} placeholder={isAdmin ? '' : 'Assigned by admin'} hint={isAdmin ? undefined : '🔒 Only an administrator can fill or change this'} />}
       <TextField label="Email" type="email" value={v.email} onChange={set('email')} error={errors.email} />
       <TextField label="Phone" value={v.phone} onChange={set('phone')} error={errors.phone} />
       <SelectField label="Gender" value={v.gender} onChange={set('gender')} placeholder="Select…" options={['Male', 'Female', 'Other'].map((x) => ({ value: x, label: x }))} error={errors.gender} />
       <TextField label="Date of birth" type="date" value={v.date_of_birth} onChange={set('date_of_birth')} />
-      <TextField label="Designation" value={v.designation} onChange={set('designation')} />
-      <TextField label="Department" value={v.department} onChange={set('department')} />
-      <SelectField label="Employment status" value={v.employment_status} onChange={set('employment_status')} options={['ACTIVE', 'INACTIVE', 'RESIGNED'].map((x) => ({ value: x, label: x }))} />
+      <TextField label="Country going to" value={v.destination_country} onChange={set('destination_country')} error={errors.destination_country}
+        list="country-options" placeholder="e.g. Canada" hint="The country the documents are needed for" maxLength={100} autoComplete="off" />
+      <datalist id="country-options">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
+      {!simple && <>
+        <TextField label="Designation" value={v.designation} onChange={set('designation')} />
+        <TextField label="Department" value={v.department} onChange={set('department')} />
+        <SelectField label="Employment status" value={v.employment_status} onChange={set('employment_status')} options={['ACTIVE', 'INACTIVE', 'RESIGNED'].map((x) => ({ value: x, label: x }))} />
+      </>}
       <div className="sm:col-span-2"><TextAreaField label="Address" value={v.address} onChange={set('address')} /></div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         {onCancel && <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>}

@@ -19,7 +19,6 @@ from app.models import (
     Employee,
     EmployeeTerm,
     Letter,
-    LetterRequest,
     LetterTemplate,
     RequestStatus,
     RequestStatusHistory,
@@ -55,113 +54,47 @@ def _count(db: Session, stmt: Any) -> int:
     return db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
 
 
+PAID = ("PENDING", "APPROVED", "EXEMPT")  # a UTR was submitted (or no payment is needed)
+ACTIVE = ("APPROVED", "EXEMPT")  # the plan is active
+
+
 def _employee_steps(db: Session, user: User) -> list[dict[str, Any]]:
+    """Register (details) -> plan and UPI payment -> payment verified -> documents (requested automatically with the payment)."""
     emp = db.execute(select(Employee).where(Employee.user_id == user.id)).scalar_one_or_none()
     terms = list(emp.terms) if emp else []
     essentials = bool(emp and emp.email and emp.phone and emp.gender and emp.date_of_birth and emp.address)
-    assigned = bool(emp and (emp.employee_code or any(t.employee_code for t in terms)) and any(t.company_id for t in terms))
     return [
-        _item(
-            "profile",
-            "Complete your profile",
-            "Add your email, phone, gender, date of birth and address." if emp else "Create your employee profile with your basic details.",
-            essentials,
-            "profile",
-            "Open my profile",
-        ),
-        _item(
-            "term",
-            "Add your employment term",
-            "Your role and joining date, so your documents show the right details.",
-            any(t.joining_date for t in terms),
-            "profile",
-            "Add a term",
-        ),
-        _item(
-            "assigned",
-            "Employee ID and company assigned",
-            "Your administrator assigns these. There is nothing for you to do here.",
-            assigned,
-            waiting=True,
-        ),
-        _item(
-            "request",
-            "Request your first document",
-            "Choose the document and term, review the details, and submit.",
-            _count(db, select(LetterRequest.id).where(LetterRequest.requested_by_user_id == user.id)) > 0,
-            "requests/new",
-            "Request a document",
-        ),
-        _item(
-            "document",
-            "Get your first document",
-            "Once an administrator approves and generates it, preview or download it here.",
-            _count(db, scoped_letters(db, user).with_only_columns(Letter.id)) > 0,
-            "letters",
-            "Open my documents",
-        ),
+        _item("register", "Register your details", "Your name, contact details and the country you are going to.",
+              emp is not None, "register", "Start registration"),
+        _item("pay", "Choose a plan and pay", "Add your term with a plan, pay by UPI and submit the UTR. Your plan’s documents are "
+              "requested automatically.", any(t.payment_status in PAID for t in terms), "register", "Choose plan & pay"),
+        _item("verified", "Payment verified", "The administrator checks your UTR. Follow it under Payment history.",
+              any(t.payment_status in ACTIVE for t in terms), waiting=True),
+        _item("document", "Get your first document", "Once the administrator generates it, preview or download it under My documents.",
+              _count(db, scoped_letters(db, user).with_only_columns(Letter.id)) > 0, "letters", "Open my documents"),
+        _item("profile", "Complete your details", "Email, phone, gender, date of birth and address help the documents come out right.",
+              essentials, "profile", "Open my profile", optional=True),
     ]
 
 
 def _consultancy_steps(db: Session, user: User) -> list[dict[str, Any]]:
+    """Contact details -> register an employee -> plans and UPI payment -> payment verified -> first document."""
     c = db.execute(select(Consultancy).where(Consultancy.user_id == user.id)).scalar_one_or_none()
     cid = c.id if c else -1
     mine = select(Employee.id).where(Employee.consultancy_id == cid)
-    terms = select(EmployeeTerm).where(EmployeeTerm.employee_id.in_(mine))
+    terms = select(EmployeeTerm.id).where(EmployeeTerm.employee_id.in_(mine))
     return [
-        _item(
-            "contact",
-            "Add your contact details",
-            "So the administrator can reach you about requests and documents.",
-            bool(c and c.contact_name and c.contact_email and c.contact_phone),
-            "profile",
-            "Open profile",
-        ),
-        _item(
-            "employee",
-            "Add your first employee",
-            "Add the people you request documents for.",
-            _count(db, mine) > 0,
-            "employees",
-            "Add an employee",
-        ),
-        _item(
-            "term",
-            "Add an employment term",
-            "Open an employee and add the term (role and dates) you need documents for.",
-            _count(db, terms.with_only_columns(EmployeeTerm.id)) > 0,
-            "employees",
-            "Open my employees",
-        ),
-        _item(
-            "assigned",
-            "Employee ID and company assigned",
-            "The administrator assigns these. There is nothing for you to do here.",
-            _count(
-                db,
-                terms.where(EmployeeTerm.company_id.is_not(None), EmployeeTerm.employee_code.is_not(None)).with_only_columns(
-                    EmployeeTerm.id
-                ),
-            )
-            > 0,
-            waiting=True,
-        ),
-        _item(
-            "request",
-            "Submit your first request",
-            "Pick one or more employees, documents and terms, review, and submit.",
-            _count(db, select(LetterRequest.id).where(LetterRequest.requested_by_consultancy_id == cid)) > 0,
-            "requests/new",
-            "Request documents",
-        ),
-        _item(
-            "document",
-            "Receive your first document",
-            "Approved documents are generated by the administrator and appear here.",
-            _count(db, scoped_letters(db, user).with_only_columns(Letter.id)) > 0,
-            "letters",
-            "Open generated documents",
-        ),
+        _item("contact", "Add your contact details", "So the administrator can reach you about payments and documents.",
+              bool(c and c.contact_name and c.contact_email and c.contact_phone), "profile", "Open profile"),
+        _item("register", "Register your first employee", "Their personal details and the country they are going to.",
+              _count(db, mine) > 0, "employees/register", "Register employee"),
+        _item("pay", "Choose plans and pay", "Add the employee’s terms with a plan each, pay by UPI and submit the UTR. The plan’s "
+              "documents are requested automatically.",
+              _count(db, terms.where(EmployeeTerm.payment_status.in_(PAID))) > 0, "employees", "Open my employees"),
+        _item("verified", "Payment verified", "The administrator checks the UTR. Follow it under Payment history.",
+              _count(db, terms.where(EmployeeTerm.payment_status.in_(ACTIVE))) > 0, waiting=True),
+        _item("document", "Receive your first document", "It appears on the employee’s Generated documents tab, ready to preview "
+              "or download.", _count(db, scoped_letters(db, user).with_only_columns(Letter.id)) > 0, "employees", "Open my employees"),
     ]
 
 

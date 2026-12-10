@@ -140,6 +140,8 @@ class Employee(TimestampMixin, Base):
     gender: Mapped[str | None] = mapped_column(String(16), nullable=True)
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # the country the employee is going to (for the visa / background check the documents are for)
+    destination_country: Mapped[str | None] = mapped_column(String(100), nullable=True)
     designation: Mapped[str | None] = mapped_column(String(200), nullable=True)
     department: Mapped[str | None] = mapped_column(String(200), nullable=True)
     employment_status: Mapped[str] = mapped_column(String(32), default="ACTIVE")

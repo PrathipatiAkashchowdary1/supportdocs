@@ -72,7 +72,9 @@ def test_full_registration_and_verification(client, admin, cons_a, company):
     assert r.json()["requests_created"] == 1
     reqs = client.get(f"/api/letter-requests?employee_id={eid}", headers=admin).json()["items"]
     assert [(q["letter_type"], q["status"]) for q in reqs] == [("Experience Letter", "PENDING_ADMIN")]
-    assert any(n["title"] == "New document requests" for n in client.get("/api/notifications", headers=admin).json()["items"])
+    # the admin's "Payment to verify" notice says the documents came with the payment
+    assert any(n["title"] == "Payment to verify" and "1 document request came" in n["message"]
+               for n in client.get("/api/notifications", headers=admin).json()["items"])
     assert client.get(f"/api/letter-requests?employee_id={eid}", headers=cons_a).json()["total"] == 1  # visible to the payer
     assert pay["utr_number"] == "412345678901" and pay["status"] == "PENDING" and pay["term_numbers"] == [1]
     assert r.json()["employee"]["terms"][0]["payment_status"] == "PENDING"
@@ -88,7 +90,9 @@ def test_full_registration_and_verification(client, admin, cons_a, company):
     waiting = client.get("/api/payments?status=PENDING", headers=admin).json()
     assert waiting["total"] == 1 and waiting["items"][0]["plan_label"] == "Term 1 · Plan 2 · Internship"
     assert any(n["title"] == "Payment to verify" for n in client.get("/api/notifications", headers=admin).json()["items"])
-    assert client.get("/api/payments", headers=cons_a).status_code == 403
+    # a consultancy sees its own payments (payment history), not other tenants'
+    mine = client.get("/api/payments", headers=cons_a).json()
+    assert mine["total"] == 1 and mine["items"][0]["utr_number"] == "412345678901"
 
     r = client.post(f"/api/payments/{pay['id']}/approve", headers=admin, json={})
     assert r.status_code == 200 and r.json()["status"] == "APPROVED"
@@ -120,7 +124,7 @@ def test_several_terms_one_payment(client, admin, cons_a):
     """Add several terms each with a plan, then pay their total with one UTR; the admin's decision covers all of them."""
     client.put("/api/settings", headers=admin, json={"values": UPI})
     eid, t1 = _register(client, cons_a, "PLAN_2")
-    t2 = client.post(f"/api/employees/{eid}/terms", headers=cons_a, json={"designation": "Dev", "plan_code": "PLAN_5"}).json()["id"]
+    client.post(f"/api/employees/{eid}/terms", headers=cons_a, json={"designation": "Dev", "plan_code": "PLAN_5"})
     t3 = client.post(f"/api/employees/{eid}/terms", headers=cons_a, json={"designation": "Lead"}).json()["id"]  # no plan yet
 
     r = client.get(f"/api/employees/{eid}/payment-qr", headers=cons_a)
@@ -205,6 +209,21 @@ def test_reject_needs_reason_and_allows_resubmission(client, admin, user_a):
     assert _pay(client, user_a, eid, tid, "111122223333").status_code == 409
     r = _pay(client, user_a, eid, tid, "111122224444")
     assert r.status_code == 201 and r.json()["payment"]["amount"] == "2000.00"
+
+
+def test_payment_history_is_scoped(client, admin, cons_a, cons_b, user_a):
+    client.put("/api/settings", headers=admin, json={"values": UPI})
+    eid, tid = _register(client, cons_a)
+    _pay(client, cons_a, eid, tid, "565656565656")
+    uid, utid = _register(client, user_a, "PLAN_1")
+    _pay(client, user_a, uid, utid, "676767676767")
+    assert [p["utr_number"] for p in client.get("/api/payments", headers=cons_a).json()["items"]] == ["565656565656"]
+    assert [p["utr_number"] for p in client.get("/api/payments", headers=user_a).json()["items"]] == ["676767676767"]
+    assert client.get("/api/payments", headers=cons_b).json()["total"] == 0
+    assert client.get("/api/payments", headers=admin).json()["total"] == 2
+    # reviewing stays admin-only
+    pid = client.get("/api/payments", headers=cons_a).json()["items"][0]["id"]
+    assert client.post(f"/api/payments/{pid}/approve", headers=cons_a, json={}).status_code == 403
 
 
 def test_payment_needs_plan_and_ownership(client, admin, cons_a, cons_b):
@@ -320,3 +339,41 @@ def test_qr_reed_solomon_reference_vector():
     # ISO 18004 / thonky.com worked example: "HELLO WORLD", version 1-M
     data = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17]
     assert qr.rs_remainder(data, 10) == [196, 35, 39, 119, 235, 215, 231, 226, 93, 23]
+
+
+def test_consultancy_registers_with_destination_country(client, cons_a):
+    r = client.post("/api/employees", headers=cons_a, json={"full_name": "Ravi Kumar", "destination_country": "Canada"})
+    assert r.status_code == 201, r.text
+    e = r.json()
+    assert (e["destination_country"], e["employment_status"], e["designation"]) == ("Canada", "ACTIVE", None)
+    r = client.patch(f"/api/employees/{e['id']}", headers=cons_a, json={"destination_country": "Germany"})
+    assert r.json()["destination_country"] == "Germany"
+
+
+def _notes(client, who, category="payment"):
+    return client.get(f"/api/notifications?category={category}", headers=who).json()["items"]
+
+
+def test_payment_notifications_open_payment_history(client, admin, cons_a, company):
+    _template(client, admin, company, "Experience Letter")
+    client.put("/api/settings", headers=admin, json={"values": UPI})
+    eid, tid = _register(client, cons_a, "PLAN_2")
+    _pay(client, cons_a, eid, tid, "919191919191")
+    # the payer gets a receipt, the admin a task; both open Payment history
+    (mine,) = _notes(client, cons_a)
+    assert mine["title"] == "Payment submitted" and mine["link"] == "payments"
+    assert "₹2,000" in mine["message"] and "1 document request " in mine["message"]
+    task = next(n for n in _notes(client, admin) if n["title"] == "Payment to verify")
+    assert task["link"] == "payments"
+    # no separate "requests submitted" notice pointing at the request list
+    assert not [n for n in _notes(client, cons_a, "request") if n["title"] == "Requests submitted"]
+    pid = client.get("/api/payments", headers=cons_a).json()["items"][0]["id"]
+    client.post(f"/api/payments/{pid}/reject", headers=admin, json={"note": "UTR not found"})
+    rejected = _notes(client, cons_a)[0]
+    assert rejected["title"] == "Payment not verified" and rejected["link"] == "payments"
+    assert "UTR not found" in rejected["message"] and "1 document request sent with it was withdrawn" in rejected["message"]
+    _pay(client, cons_a, eid, tid, "929292929292")
+    pid = client.get("/api/payments?status=PENDING", headers=cons_a).json()["items"][0]["id"]
+    client.post(f"/api/payments/{pid}/approve", headers=admin, json={})
+    verified = _notes(client, cons_a)[0]
+    assert verified["title"] == "Payment verified" and verified["link"] == "payments" and verified["kind"] == "success"

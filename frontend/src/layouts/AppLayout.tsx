@@ -48,7 +48,7 @@ interface NavGroup { title?: string; items: NavItem[] }
 
 const NAV: Record<Role, NavGroup[]> = {
   ADMIN: [
-    { items: [{ to: '/admin', label: 'Overview', icon: 'overview', end: true }] },
+    { items: [{ to: '/admin', label: 'Dashboard', icon: 'overview', end: true }] },
     {
       title: 'Work',
       items: [
@@ -86,7 +86,7 @@ const NAV: Record<Role, NavGroup[]> = {
   CONSULTANCY: [
     {
       items: [
-        { to: '/consultancy', label: 'Overview', icon: 'overview', end: true },
+        { to: '/consultancy', label: 'Dashboard', icon: 'overview', end: true },
         { to: '/consultancy/employees', label: 'My employees', icon: 'users' },
       ],
     },
@@ -94,8 +94,7 @@ const NAV: Record<Role, NavGroup[]> = {
       title: 'Documents',
       items: [
         { to: '/consultancy/requests/new', label: 'New request', icon: 'plus' },
-        { to: '/consultancy/requests', label: 'Document requests', icon: 'file', end: true },
-        { to: '/consultancy/letters', label: 'Generated documents', icon: 'filecheck' },
+        { to: '/consultancy/payments', label: 'Payment history', icon: 'rupee' },
         { to: '/consultancy/reports', label: 'Reports & exports', icon: 'chart' },
       ],
     },
@@ -104,7 +103,7 @@ const NAV: Record<Role, NavGroup[]> = {
   USER: [
     {
       items: [
-        { to: '/user', label: 'Overview', icon: 'overview', end: true },
+        { to: '/user', label: 'Dashboard', icon: 'overview', end: true },
         { to: '/user/profile', label: 'My profile', icon: 'user' },
       ],
     },
@@ -114,6 +113,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { to: '/user/requests/new', label: 'Request documents', icon: 'plus' },
         { to: '/user/requests', label: 'My requests', icon: 'file', end: true },
         { to: '/user/letters', label: 'My documents', icon: 'filecheck' },
+        { to: '/user/payments', label: 'Payment history', icon: 'rupee' },
         { to: '/user/reports', label: 'Reports & exports', icon: 'chart' },
       ],
     },
@@ -137,13 +137,13 @@ function Breadcrumbs({ base, role }: { base: string; role: Role }) {
   const parts = pathname.slice(base.length).split('/').filter(Boolean)
   const crumbs = parts.map((seg, i) => {
     const to = `${base}/${parts.slice(0, i + 1).join('/')}`
-    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
+    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role !== 'ADMIN' && seg === 'payments' ? 'Payment history' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
     return { to, label, last: i === parts.length - 1 }
   })
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-1.5 text-sm text-slate-500">
-        <li className="shrink-0"><Link to={base} className="hover:text-slate-800">{crumbs.length === 0 ? <span className="font-medium text-slate-900">Overview</span> : PORTAL[role]}</Link></li>
+        <li className="shrink-0"><Link to={base} className="hover:text-slate-800">{crumbs.length === 0 ? <span className="font-medium text-slate-900">Dashboard</span> : PORTAL[role]}</Link></li>
         {crumbs.map((c) => (
           <li key={c.to} className="flex min-w-0 items-center gap-1.5">
             <span aria-hidden="true" className="text-slate-300">/</span>
