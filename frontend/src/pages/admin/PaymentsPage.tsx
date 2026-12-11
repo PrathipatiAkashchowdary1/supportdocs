@@ -34,7 +34,7 @@ export default function PaymentsPage() {
   const { data, loading, error, reload, page, setPage } = usePaged<Payment>('/api/payments', { status, q })
   return (
     <>
-      <PageHeader title={isAdmin ? 'Payments' : 'Payment history'}
+      <PageHeader title="Payment history"
         subtitle={isAdmin ? 'Registration payments by UPI. Check each UTR in your bank or UPI app before approving.' : 'Every UPI payment you submitted for your employees’ terms, and whether the administrator has verified it.'} />
       <Tabs tabs={tabs.map((t) => ({ ...t, count: data?.status_counts?.[t.id || 'ALL'] ?? (t.id === status ? data?.total : undefined) }))} active={status} onChange={setStatus} />
       <Card>

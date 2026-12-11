@@ -54,20 +54,20 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { to: '/admin/requests', label: 'Document requests', icon: 'file', badge: 'requests' },
         { to: '/admin/letters', label: 'Generated documents', icon: 'filecheck' },
-        { to: '/admin/payments', label: 'Payments', icon: 'rupee' },
+        { to: '/admin/employees', label: 'Employees', icon: 'users' },
       ],
     },
     {
-      title: 'People',
+      title: 'Payments',
       items: [
-        { to: '/admin/employees', label: 'Employees', icon: 'users' },
-        { to: '/admin/companies', label: 'Companies', icon: 'building' },
-        { to: '/admin/consultancies', label: 'Consultancies', icon: 'briefcase' },
+        { to: '/admin/payments', label: 'Payment history', icon: 'rupee' },
       ],
     },
     {
       title: 'Setup',
       items: [
+        { to: '/admin/companies', label: 'Companies', icon: 'building' },
+        { to: '/admin/consultancies', label: 'Consultancies', icon: 'briefcase' },
         { to: '/admin/templates', label: 'Templates', icon: 'template' },
         { to: '/admin/plans', label: 'Plans', icon: 'rupee' },
         { to: '/admin/inquiries', label: 'Messages', icon: 'inbox', badge: 'messages' },
@@ -128,7 +128,7 @@ const CRUMBS: Record<string, string> = {
   users: 'Users & access', consultancies: 'Consultancies', employees: 'Employees', companies: 'Companies', templates: 'Templates',
   requests: 'Document requests', letters: 'Generated documents', 'audit-logs': 'Activity logs', profile: 'My profile',
   notifications: 'Notifications', inquiries: 'Messages', plans: 'Plans', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
-  register: 'Register employee', payments: 'Payments',
+  register: 'Register employee', payments: 'Payment history',
 }
 
 function Breadcrumbs({ base, role }: { base: string; role: Role }) {
@@ -136,7 +136,7 @@ function Breadcrumbs({ base, role }: { base: string; role: Role }) {
   const parts = pathname.slice(base.length).split('/').filter(Boolean)
   const crumbs = parts.map((seg, i) => {
     const to = `${base}/${parts.slice(0, i + 1).join('/')}`
-    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role !== 'ADMIN' && seg === 'payments' ? 'Payment history' : role === 'USER' && (seg === 'requests' || seg === 'letters') ? 'My documents' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
+    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role === 'USER' && (seg === 'requests' || seg === 'letters') ? 'My documents' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
     return { to, label, last: i === parts.length - 1 }
   })
   return (
