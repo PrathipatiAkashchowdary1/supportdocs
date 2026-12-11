@@ -69,7 +69,7 @@ const NAV: Record<Role, NavGroup[]> = {
       title: 'Setup',
       items: [
         { to: '/admin/templates', label: 'Templates', icon: 'template' },
-        { to: '/admin/plans', label: 'Plans & contact', icon: 'rupee' },
+        { to: '/admin/plans', label: 'Plans', icon: 'rupee' },
         { to: '/admin/inquiries', label: 'Messages', icon: 'inbox', badge: 'messages' },
         { to: '/admin/users', label: 'Users & access', icon: 'shield' },
         { to: '/admin/settings', label: 'Settings', icon: 'settings' },
@@ -127,7 +127,7 @@ const PORTAL: Record<Role, string> = { ADMIN: 'Admin', USER: 'Employee', CONSULT
 const CRUMBS: Record<string, string> = {
   users: 'Users & access', consultancies: 'Consultancies', employees: 'Employees', companies: 'Companies', templates: 'Templates',
   requests: 'Document requests', letters: 'Generated documents', 'audit-logs': 'Activity logs', profile: 'My profile',
-  notifications: 'Notifications', inquiries: 'Messages', plans: 'Plans & contact', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
+  notifications: 'Notifications', inquiries: 'Messages', plans: 'Plans', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
   register: 'Register employee', payments: 'Payments',
 }
 
