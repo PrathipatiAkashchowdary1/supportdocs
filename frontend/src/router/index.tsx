@@ -72,7 +72,8 @@ export default function AppRoutes() {
           <Route path="help" element={<HelpPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
           <Route path="inquiries" element={<InquiriesPage />} />
-          <Route path="website" element={<SiteContentPage />} />
+          <Route path="plans" element={<SiteContentPage />} />
+          <Route path="website" element={<Navigate to="/admin/plans" replace />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="health" element={<SystemHealthPage />} />
         </Route>

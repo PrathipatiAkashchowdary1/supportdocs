@@ -7,6 +7,7 @@ import type { SettingsPayload, SystemStatus } from '../../types'
 import { fmtDateTime } from '../../utils/format'
 import { payslipPeriods } from '../../utils/payslips'
 import { HelpLink } from '../../components/HelpLink'
+import { ContactDetailsCard } from '../../components/ContactDetailsCard'
 
 type Errors = Record<string, string>
 type Save = (values: Record<string, unknown>) => Promise<Errors | null>
@@ -318,6 +319,7 @@ const TABS = [
   { id: 'requests', label: 'Requests & notifications' },
   { id: 'payslips', label: 'Payslips' },
   { id: 'payments', label: 'Payments (UPI)' },
+  { id: 'contact', label: 'Website contact' },
   { id: 'system', label: 'System' },
 ]
 
@@ -342,13 +344,14 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Organization-wide rules for documents, requests and payslips" actions={<HelpLink article="settings" />} />
+      <PageHeader title="Settings" subtitle="Organization-wide rules for documents, requests, payslips and payments, and your website contact details" actions={<HelpLink article="settings" />} />
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
       <div className="max-w-4xl">
         {tab === 'documents' && <DocumentsSection key={stamp(DOC_KEYS)} payload={data} onSave={onSave} />}
         {tab === 'requests' && <RequestsSection key={stamp(REQ_KEYS)} payload={data} onSave={onSave} />}
         {tab === 'payslips' && <PayslipsSection key={stamp(PAY_KEYS)} payload={data} onSave={onSave} />}
         {tab === 'payments' && <PaymentsSection key={stamp(UPI_KEYS)} payload={data} onSave={onSave} />}
+        {tab === 'contact' && <ContactDetailsCard />}
       </div>
       {tab === 'system' && <div className="max-w-5xl"><SystemSection /></div>}
     </>

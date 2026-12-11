@@ -225,7 +225,7 @@ export const ARTICLES: Article[] = [
         'An administrator changed your request, employee or term details, or assigned an Employee ID or company.',
       ] },
       { t: 'ul', roles: ADMIN, items: [
-        'A payment is waiting to be verified (it says how many documents came with it). This opens **Payments**.',
+        'A payment is waiting to be verified (it says how many documents came with it). This opens **Payment history**.',
         'A new request or batch was submitted, or a regeneration was asked for.',
         'A requester cancelled a request.',
         'A consultancy or employee changed their details or profile.',

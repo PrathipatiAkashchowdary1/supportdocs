@@ -226,6 +226,28 @@ def test_payment_history_is_scoped(client, admin, cons_a, cons_b, user_a):
     assert client.post(f"/api/payments/{pid}/approve", headers=cons_a, json={}).status_code == 403
 
 
+def test_every_payment_tab_has_a_count(client, admin, cons_a, user_a):
+    """Each status tab shows its count for admin, consultancy and user, whichever tab is open."""
+    client.put("/api/settings", headers=admin, json={"values": UPI})
+    paid = []
+    for utr in ("101010101010", "202020202020", "303030303030"):
+        eid, tid = _register(client, cons_a)
+        paid.append(_pay(client, cons_a, eid, tid, utr).json()["payment"]["id"])
+    uid, utid = _register(client, user_a, "PLAN_1")
+    _pay(client, user_a, uid, utid, "404040404040")
+    client.post(f"/api/payments/{paid[0]}/approve", headers=admin, json={})
+    client.post(f"/api/payments/{paid[1]}/reject", headers=admin, json={"note": "Not received"})
+
+    def counts(who, **params):
+        return client.get("/api/payments", headers=who, params=params).json()["status_counts"]
+
+    assert counts(admin, status="PENDING") == {"ALL": 4, "PENDING": 2, "APPROVED": 1, "REJECTED": 1}
+    assert counts(cons_a) == counts(cons_a, status="REJECTED") == {"ALL": 3, "PENDING": 1, "APPROVED": 1, "REJECTED": 1}
+    assert counts(user_a, status="APPROVED") == {"ALL": 1, "PENDING": 1, "APPROVED": 0, "REJECTED": 0}
+    # the search narrows the counts too
+    assert counts(admin, q="2020202020") == {"ALL": 1, "PENDING": 0, "APPROVED": 0, "REJECTED": 1}
+
+
 def test_payment_needs_plan_and_ownership(client, admin, cons_a, cons_b):
     client.put("/api/settings", headers=admin, json={"values": UPI})
     eid = client.post("/api/employees", headers=cons_a, json={"full_name": "No Plan"}).json()["id"]

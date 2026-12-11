@@ -43,7 +43,7 @@ function Icon({ name, className = 'h-5 w-5' }: { name: keyof typeof ICONS; class
 }
 
 /** `badge` names which waiting-count to show; `also` lists other paths that keep this item highlighted. */
-interface NavItem { to: string; label: string; icon: keyof typeof ICONS; end?: boolean; badge?: 'requests' | 'website'; also?: string[] }
+interface NavItem { to: string; label: string; icon: keyof typeof ICONS; end?: boolean; badge?: 'requests' | 'messages'; also?: string[] }
 interface NavGroup { title?: string; items: NavItem[] }
 
 const NAV: Record<Role, NavGroup[]> = {
@@ -54,22 +54,23 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { to: '/admin/requests', label: 'Document requests', icon: 'file', badge: 'requests' },
         { to: '/admin/letters', label: 'Generated documents', icon: 'filecheck' },
-        { to: '/admin/payments', label: 'Payments', icon: 'rupee' },
+        { to: '/admin/employees', label: 'Employees', icon: 'users' },
       ],
     },
     {
-      title: 'People',
+      title: 'Payments',
       items: [
-        { to: '/admin/employees', label: 'Employees', icon: 'users' },
-        { to: '/admin/companies', label: 'Companies', icon: 'building' },
-        { to: '/admin/consultancies', label: 'Consultancies', icon: 'briefcase' },
+        { to: '/admin/payments', label: 'Payment history', icon: 'rupee' },
       ],
     },
     {
       title: 'Setup',
       items: [
+        { to: '/admin/companies', label: 'Companies', icon: 'building' },
+        { to: '/admin/consultancies', label: 'Consultancies', icon: 'briefcase' },
         { to: '/admin/templates', label: 'Templates', icon: 'template' },
-        { to: '/admin/website', label: 'Website', icon: 'globe', badge: 'website', also: ['/admin/inquiries'] },
+        { to: '/admin/plans', label: 'Plans', icon: 'rupee' },
+        { to: '/admin/inquiries', label: 'Messages', icon: 'inbox', badge: 'messages' },
         { to: '/admin/users', label: 'Users & access', icon: 'shield' },
         { to: '/admin/settings', label: 'Settings', icon: 'settings' },
       ],
@@ -126,8 +127,8 @@ const PORTAL: Record<Role, string> = { ADMIN: 'Admin', USER: 'Employee', CONSULT
 const CRUMBS: Record<string, string> = {
   users: 'Users & access', consultancies: 'Consultancies', employees: 'Employees', companies: 'Companies', templates: 'Templates',
   requests: 'Document requests', letters: 'Generated documents', 'audit-logs': 'Activity logs', profile: 'My profile',
-  notifications: 'Notifications', inquiries: 'Registration messages', website: 'Website', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
-  register: 'Register employee', payments: 'Payments',
+  notifications: 'Notifications', inquiries: 'Messages', plans: 'Plans', new: 'New request', settings: 'Settings', health: 'System health', reports: 'Reports & exports', import: 'Import', help: 'Help & guide',
+  register: 'Register employee', payments: 'Payment history',
 }
 
 function Breadcrumbs({ base, role }: { base: string; role: Role }) {
@@ -135,7 +136,7 @@ function Breadcrumbs({ base, role }: { base: string; role: Role }) {
   const parts = pathname.slice(base.length).split('/').filter(Boolean)
   const crumbs = parts.map((seg, i) => {
     const to = `${base}/${parts.slice(0, i + 1).join('/')}`
-    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role !== 'ADMIN' && seg === 'payments' ? 'Payment history' : role === 'USER' && (seg === 'requests' || seg === 'letters') ? 'My documents' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
+    const label = role === 'CONSULTANCY' && seg === 'profile' ? 'Profile' : role === 'USER' && (seg === 'requests' || seg === 'letters') ? 'My documents' : CRUMBS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg)
     return { to, label, last: i === parts.length - 1 }
   })
   return (
@@ -251,7 +252,7 @@ export default function AppLayout() {
     <OnboardingTour />
     {searchOpen && (
       <CommandPalette base={base} canSearchData={user.role !== 'USER'} onClose={() => setSearchOpen(false)}
-        pages={[...NAV[user.role].flatMap((g) => g.items), { to: `${base}/help`, label: 'Help & guide' }, { to: '/admin/inquiries', label: 'Registration messages' }].filter((p) => user.role === 'ADMIN' || p.to !== '/admin/inquiries')} />
+        pages={[...NAV[user.role].flatMap((g) => g.items), { to: `${base}/help`, label: 'Help & guide' }]} />
     )}
     <div className="min-h-screen bg-slate-50">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg">Skip to content</a>
@@ -280,9 +281,9 @@ export default function AppLayout() {
                       <Icon name={item.icon} className="h-[18px] w-[18px] shrink-0" />
                       <span className={narrow ? 'md:sr-only' : ''}>{item.label}</span>
                       {(() => {
-                        const n = item.badge === 'requests' ? waitingRequests : item.badge === 'website' ? newInquiries : 0
+                        const n = item.badge === 'requests' ? waitingRequests : item.badge === 'messages' ? newInquiries : 0
                         return n > 0 ? (
-                          <span className={`ml-auto rounded-full ${item.badge === 'website' ? 'bg-rose-600' : 'bg-amber-500'} px-2 py-0.5 text-xs font-semibold text-white ${narrow ? 'md:hidden' : ''}`}
+                          <span className={`ml-auto rounded-full ${item.badge === 'messages' ? 'bg-rose-600' : 'bg-amber-500'} px-2 py-0.5 text-xs font-semibold text-white ${narrow ? 'md:hidden' : ''}`}
                             aria-label={`${n} waiting`}>{n}</span>
                         ) : null
                       })()}
