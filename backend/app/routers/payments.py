@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -335,16 +335,24 @@ def list_payments(
     status: str | None = None, q: str | None = None, page: PageParams = Depends(),
     db: Session = Depends(get_db), user: User = Depends(current_user),
 ) -> dict:
-    """All payments for an administrator; a consultancy or user sees the payments of its own employees (payment history)."""
+    """All payments for an administrator; a consultancy or user sees the payments of its own employees (payment history).
+
+    ``status_counts`` gives how many payments each status tab holds (same scope and search, any status), so every tab
+    can show its count, not only the open one.
+    """
     stmt = select(EmployeePayment).join(Employee, Employee.id == EmployeePayment.employee_id).order_by(EmployeePayment.id.desc())
     owner = employee_owner_filter(db, user)
     if owner is not None:
         stmt = stmt.where(owner)
-    if status:
-        stmt = stmt.where(EmployeePayment.status == status)
     if q:
         stmt = stmt.where(Employee.full_name.ilike(f"%{q}%") | EmployeePayment.utr_number.ilike(f"%{q.strip().upper()}%"))
-    return paginate(db, stmt, page, PaymentOut)
+    by_status = dict(db.execute(
+        stmt.order_by(None).with_only_columns(EmployeePayment.status, func.count()).group_by(EmployeePayment.status)
+    ).all())
+    counts = {s: by_status.get(s, 0) for s in (plans.PENDING, plans.APPROVED, plans.REJECTED)}
+    if status:
+        stmt = stmt.where(EmployeePayment.status == status)
+    return {**paginate(db, stmt, page, PaymentOut), "status_counts": {"ALL": sum(by_status.values()), **counts}}
 
 
 def _review(db: Session, request: Request, admin: User, payment_id: int, approve: bool, note: str | None) -> dict:

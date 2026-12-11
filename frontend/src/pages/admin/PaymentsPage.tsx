@@ -36,7 +36,7 @@ export default function PaymentsPage() {
     <>
       <PageHeader title={isAdmin ? 'Payments' : 'Payment history'}
         subtitle={isAdmin ? 'Registration payments by UPI. Check each UTR in your bank or UPI app before approving.' : 'Every UPI payment you submitted for your employees’ terms, and whether the administrator has verified it.'} />
-      <Tabs tabs={tabs.map((t) => ({ ...t, count: t.id === status ? data?.total : undefined }))} active={status} onChange={setStatus} />
+      <Tabs tabs={tabs.map((t) => ({ ...t, count: data?.status_counts?.[t.id || 'ALL'] ?? (t.id === status ? data?.total : undefined) }))} active={status} onChange={setStatus} />
       <Card>
         <div className="mb-4 max-w-sm"><TextField label="Search" placeholder="Employee name or UTR" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <DataTable<Payment> rows={data?.items} loading={loading} error={error} onRetry={reload}

@@ -16,6 +16,8 @@ export interface Page<T> {
   page_size: number
   total: number
   total_pages: number
+  /** Only on lists that have status tabs, e.g. payments: how many items each tab holds. */
+  status_counts?: Record<string, number>
 }
 
 export interface Consultancy {
