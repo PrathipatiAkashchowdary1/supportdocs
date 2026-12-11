@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { WebsiteTabs } from '../../components/WebsiteTabs'
 import { Button, Card, ErrorState, PageHeader, PageSkeleton, TextField } from '../../components/ui'
 import { useToast } from '../../hooks/contexts'
 import { useFetch } from '../../hooks/useFetch'
@@ -247,9 +246,8 @@ function ContactCard() {
 export default function SiteContentPage() {
   return (
     <>
-      <PageHeader title="Website" subtitle="Edit the registration plans and prices, and the contact details shown on your public website"
+      <PageHeader title="Plans & contact" subtitle="Edit the registration plans and prices, and the contact details shown on your public website"
         actions={<a href="/contact" target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">View website ↗</a>} />
-      <WebsiteTabs />
       <div className="space-y-6">
         <PlansCard />
         <ContactCard />

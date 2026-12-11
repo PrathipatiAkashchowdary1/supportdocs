@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { WebsiteTabs } from '../../components/WebsiteTabs'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, Pager, TableSkeleton, TextAreaField, TextField } from '../../components/ui'
 import { useToast } from '../../hooks/contexts'
 import { usePaged } from '../../hooks/usePaged'
@@ -80,8 +79,7 @@ export default function InquiriesPage() {
 
   return (
     <>
-      <PageHeader title="Website" subtitle="Messages sent from the Register and Contact forms on your website" />
-      <WebsiteTabs />
+      <PageHeader title="Messages" subtitle="Messages sent from the Register and Contact forms on your website" />
       <Card>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div role="tablist" className="flex flex-wrap gap-1.5">
